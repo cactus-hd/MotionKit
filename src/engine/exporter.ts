@@ -1,5 +1,5 @@
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
-import { drawFrame, CL, PRE, stateAt } from './renderer.js';
+import { drawFrame, CL, PRE, stateAt, timelineDuration } from './renderer.js';
 import type { ExportFormat, ExportSettings, ExportProgress, PhotoAsset, ProjectSettings, RenderOptions } from '../types';
 export type { ExportProgress } from '../types';
 
@@ -98,8 +98,9 @@ async function renderGif(request: ExportRequest): Promise<ExportResult> {
   const fps = Math.max(10, Math.min(60, request.exportSettings.fps));
   const photos = selectedPhotos(request.photos, request.exportSettings.count);
   const speed = Math.max(0.25, request.speed);
-  const frameCount = Math.max(1, Math.ceil((PRE + CL * photos.length) / speed * fps));
-  const gifDuration = frameCount / fps * speed;
+  const contentDuration = timelineDuration(photos.length, request.settings.endHold);
+  const frameCount = Math.max(1, Math.ceil(contentDuration / speed * fps));
+  const gifDuration = contentDuration;
   const spin = gifDuration / Math.max(1, Math.round(gifDuration / 9));
   const options = frameOptions(request, photos, spin);
   const { context } = canvas2d(width, height, true);
@@ -175,8 +176,9 @@ async function renderVideo(request: ExportRequest, format: 'webm' | 'mp4'): Prom
   const photos = selectedPhotos(request.photos, request.exportSettings.count);
   const fps = Math.max(15, Math.min(60, request.exportSettings.fps));
   const speed = Math.max(0.25, request.speed);
-  const frameCount = Math.max(2, Math.ceil((PRE + CL * photos.length) / speed * fps));
-  const length = frameCount / fps * speed;
+  const contentDuration = timelineDuration(photos.length, request.settings.endHold);
+  const frameCount = Math.max(2, Math.ceil(contentDuration / speed * fps));
+  const length = contentDuration;
   const spin = length / Math.max(1, Math.round(length / 9));
   const options = frameOptions(request, photos, spin);
   const { canvas, context } = canvas2d(width, height);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { ImagePlus, Images, MoveHorizontal, Type } from 'lucide-react';
-import { CL, PRE, positionInTimeline } from '../engine/renderer.js';
+import { CL, PRE, timelineEnd, positionInTimeline } from '../engine/renderer.js';
 import type { PhotoAsset, ToolTab } from '../types';
 import { timelineContentWidth, timelineProgress, timelineTimeFromClientX } from '../timeline-model.js';
 
@@ -16,6 +16,7 @@ type TimelineStrings = {
 interface Props {
   t: TimelineStrings;
   duration: number;
+  endHold: number;
   currentTime: number;
   photos: PhotoAsset[];
   text: string;
@@ -40,7 +41,7 @@ const formatTime = (seconds: number) => {
 };
 
 export function TimelineEditor({
-  t, duration, currentTime, photos, text, weight, motionName, curve,
+  t, duration, endHold, currentTime, photos, text, weight, motionName, curve,
   looping, setLooping, speed, setSpeed, playing, onSeek, onAddPhotos, onOpenTool,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -51,10 +52,12 @@ export function TimelineEditor({
   const programmaticScrollRef = useRef(false);
   const autoScrollTimerRef = useRef<number | null>(null);
   const scale = viewportWidth <= 620 ? 42 : viewportWidth <= 980 ? 48 : 56;
-  const contentWidth = timelineContentWidth(duration, scale);
-  const playTime = positionInTimeline(currentTime, Math.max(1, photos.length));
+  const contentWidth = timelineContentWidth(duration, scale, 720, 64);
+  const photoCount = Math.max(1, photos.length);
+  const playTime = positionInTimeline(currentTime, photoCount, endHold);
   const playX = Math.min(contentWidth, playTime * scale);
-  const activeIndex = photos.length ? Math.min(photos.length - 1, Math.floor(Math.max(0, playTime - PRE) / CL)) : 0;
+  const activeIndex = photos.length ? Math.max(0, Math.min(photos.length - 1, Math.floor(Math.max(0, playTime - PRE) / CL))) : 0;
+  const finalPhotoDuration = Math.max(0, timelineEnd(photoCount) - (PRE + (photoCount - 1) * CL));
   const clipWidth = Math.max(100, Math.min(260, CL * scale));
   const tickStep = duration > 28 ? 5 : 1;
   const ticks = useMemo(() => {
@@ -190,21 +193,23 @@ export function TimelineEditor({
                   <MoveHorizontal size={15} /><bdi className="timeline-clip-title">{motionName}</bdi><small>{curve}</small>
                 </span>
               </button>
-              <div className="timeline-track-row timeline-photo-row" style={{ width: `${contentWidth}px` }}>
-                {photos.map((photo, index) => (
-                  <button
+              <div className="timeline-track-row timeline-photo-row" style={{ width: `${contentWidth}px`, paddingInlineStart: `${PRE * scale}px` }}>
+                {photos.map((photo, index) => {
+                  const width = index === photos.length - 1 ? Math.max(42, finalPhotoDuration * scale) : CL * scale;
+                  return <button
                     type="button"
                     key={photo.id}
                     className={`timeline-photo-clip ${index === activeIndex ? 'is-current' : ''}`}
-                    style={{ width: `${clipWidth}px`, flexBasis: `${clipWidth}px` }}
+                    style={{ width: `${width}px`, flexBasis: `${width}px` }}
                     onClick={() => choosePhoto(index)}
                     title={photo.name || `Image ${index + 1}`}
                     aria-label={`Go to image ${index + 1}`}
                   >
                     <img src={photo.src} alt="" draggable={false} />
                     <span className="timeline-photo-number">{String(index + 1).padStart(2, '0')}</span>
-                  </button>
-                ))}
+                  </button>;
+                })}
+                {endHold > 0 && <div className="timeline-end-hold" style={{ width: `${endHold * scale}px`, flexBasis: `${endHold * scale}px` }} title={`Final reveal hold · ${endHold.toFixed(1)}s`}><span>Hold</span><bdi>{endHold.toFixed(1)}s</bdi></div>}
                 <button type="button" className="timeline-add-photo" onClick={onAddPhotos} aria-label={t.addPhotos} title={t.addPhotos}>
                   <ImagePlus size={19} />
                 </button>

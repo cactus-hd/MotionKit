@@ -6,7 +6,7 @@ import type { RecipeCard } from './components/HomePage';
 import { EditorPage } from './components/EditorPage';
 import { DEFAULT_EXPORT, DEFAULT_SETTINGS, RECIPES } from './data/presets';
 import { loadBlobPhoto, loadDefaultPhotos, loadImage, imageLooksDark, revokePhotoAssets } from './engine/assets';
-import { drawFrame, PRE } from './engine/renderer.js';
+import { clampEndHold, drawFrame, normalizeHexColor, PRE } from './engine/renderer.js';
 import { downloadExport, renderExport } from './engine/exporter';
 import { ProjectStore, createProjectId } from './project-store.js';
 import { createProjectBackupBlob, readProjectBackupFile } from './project-backup.js';
@@ -173,7 +173,7 @@ function App() {
         background: backgroundBlob ? { blob: backgroundBlob, name: backgroundName } : null,
         font: customFontBuffer ? { buffer: customFontBuffer, name: customFontName } : null,
         thumbnail: createThumbnail(settings, activePhotos, backgroundImage, backgroundDark, grainImage),
-        updatedAt: Date.now(), version: 4,
+        updatedAt: Date.now(), version: 6,
       };
       await ProjectStore.put(record);
       setSaveStatus(t.projectSaved);
@@ -237,9 +237,12 @@ function App() {
         setCustomFontFace(face); setCustomFontBuffer(record.font.buffer); setCustomFontName(record.font.name || 'Custom font');
         savedSettings.family = '"UserFont", "Vazirmatn", sans-serif';
       }
+      savedSettings.backgroundColor = normalizeHexColor(savedSettings.backgroundColor, DEFAULT_SETTINGS.backgroundColor);
+      savedSettings.endHold = clampEndHold(savedSettings.endHold);
       setSettings(savedSettings);
       setExportSettings(makeExportSettings(record.export as unknown as Record<string, unknown>));
-      setSpeed([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(record.speed) ? record.speed : 1);
+      const savedSpeed = Number(record.speed);
+      setSpeed(Number.isFinite(savedSpeed) ? Math.max(0.25, Math.min(2.5, savedSpeed)) : 1);
       setLooping(record.looping !== false);
       setProjectId(record.id); setProjectName(record.title || savedSettings.text || t.untitled); setManualTitle(!!record.manualTitle);
       setCurrentTime(0); setSeekToken(value => value + 1); setPlaying(true); setExportResult(null);
@@ -312,7 +315,7 @@ function App() {
     try {
       const imported = await readProjectBackupFile(file, { newId: safeId(), importSuffix: 'imported', fallbackTitle: t.untitled }) as ProjectRecord;
       imported.language = 'en';
-      imported.version = 4;
+      imported.version = 6;
       await ProjectStore.put(imported);
       await refreshProjects();
       await openProject(imported.id);
@@ -333,7 +336,7 @@ function App() {
   const duplicateProject = async (id: string) => {
     const current = await ProjectStore.get(id) as ProjectRecord | undefined;
     if (!current) return;
-    const duplicate = { ...current, id: safeId(), title: `${current.title || t.untitled} copy`, manualTitle: true, updatedAt: Date.now(), version: 4 };
+    const duplicate = { ...current, id: safeId(), title: `${current.title || t.untitled} copy`, manualTitle: true, updatedAt: Date.now(), version: 6 };
     await ProjectStore.put(duplicate); await refreshProjects();
   };
 

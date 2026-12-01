@@ -1251,3 +1251,76 @@ body { color: #eef0f3; }
 @media (prefers-reduced-motion: reduce) {
   .app-shell .bottom-nav-dock .bottom-nav button, .app-shell .bottom-nav-create { transition: none; }
 }
+
+/* --------------------------------------------------------------------------
+   V0.6 — timeline tail + custom HEX canvas colour.
+   -------------------------------------------------------------------------- */
+.editor-tool-dock { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+.timeline-end-hold {
+  height: 60px;
+  flex: 0 0 auto;
+  min-width: 42px;
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+  color: #d7deea;
+  background: repeating-linear-gradient(135deg, rgba(159,177,205,.12) 0 5px, rgba(159,177,205,.035) 5px 10px), #171d26;
+  border: 1px dashed rgba(182,198,220,.36);
+  border-radius: 7px;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.timeline-end-hold span { color: #aab6c6; font-weight: 700; }
+.timeline-end-hold bdi { color: #f0f3f8; }
+
+.timing-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 0 18px;
+  padding: 11px 12px;
+  color: #aeb8c6;
+  background: rgba(220,232,248,.045);
+  border: 1px solid rgba(220,232,248,.09);
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.timing-intro svg { flex: none; margin-top: 1px; color: #dbe4f1; }
+.end-hold-control { display: grid; grid-template-columns: minmax(0,1fr) 98px; align-items: center; gap: 12px; }
+.end-hold-range { width: 100%; min-width: 0; accent-color: #aaa0e8; }
+.end-hold-number { height: 37px; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: #aeb7c4; background: #151b23; border: 1px solid rgba(226,235,248,.13); border-radius: 7px; font-size: 10px; }
+.end-hold-number input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: #f1f4f8; background: transparent; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+.end-hold-number input::-webkit-inner-spin-button, .end-hold-number input::-webkit-outer-spin-button { opacity: 1; }
+.end-hold-number span { flex: none; color: #8792a1; }
+.timing-presets { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.timing-presets button { min-width: 37px; height: 27px; padding: 0 7px; color: #aeb7c4; background: #151b23; border: 1px solid rgba(226,235,248,.10); border-radius: 6px; font-size: 9px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.timing-presets button:hover { color: #fff; background: #202a36; }
+.timing-presets button.active { color: #f7f8fb; background: rgba(170,160,232,.17); border-color: rgba(170,160,232,.55); }
+.field-help { margin: 8px 0 0; color: #818c9b; font-size: 10px; line-height: 1.55; }
+.timing-runtime-card { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 12px; color: #dfe5ee; background: #111820; border: 1px solid rgba(226,235,248,.10); border-radius: 9px; }
+.timing-runtime-card > div { display: flex; flex-direction: column; gap: 4px; }
+.timing-runtime-card > div + div { padding-inline-start: 11px; border-inline-start: 1px solid rgba(226,235,248,.11); }
+.timing-runtime-card span { color: #8994a2; font-size: 9px; }
+.timing-runtime-card strong { color: #f4f6fa; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.timing-runtime-card small { grid-column: 1 / -1; color: #778392; font-size: 9px; }
+
+.background-color-controls { display: grid; grid-template-columns: 48px minmax(0,1fr) 34px; align-items: center; gap: 9px; }
+.background-color-picker { width: 48px; height: 39px; padding: 4px; border: 1px solid rgba(226,235,248,.16); border-radius: 7px; background: #141a22; cursor: pointer; }
+.background-color-picker::-webkit-color-swatch-wrapper { padding: 0; }
+.background-color-picker::-webkit-color-swatch { border: 1px solid rgba(255,255,255,.2); border-radius: 4px; }
+.background-color-picker::-moz-color-swatch { border: 1px solid rgba(255,255,255,.2); border-radius: 4px; }
+.background-hex-input { min-width: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace !important; letter-spacing: .3px; text-transform: uppercase; }
+.hex-color-preview { width: 28px; height: 28px; border: 1px solid rgba(255,255,255,.23); border-radius: 50%; box-shadow: inset 0 0 0 3px rgba(0,0,0,.12); }
+.swatch-color { background: linear-gradient(135deg, #293e5e, #826fa9 48%, #d3a67f); border: 1px solid rgba(255,255,255,.26); }
+
+@media (max-width: 600px) {
+  .editor-tool-dock { grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .end-hold-control { grid-template-columns: minmax(0,1fr) 88px; gap: 8px; }
+  .timeline-end-hold { padding-inline: 4px; font-size: 8px; }
+}

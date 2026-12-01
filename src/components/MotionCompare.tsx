@@ -14,6 +14,7 @@ interface Props {
   backgroundImage: HTMLImageElement | null;
   backgroundDark: boolean;
   grainImage: HTMLImageElement | null;
+  endHold?: number;
   t: LocaleStrings;
   onSelect: (mode: AnimationKind) => void;
   onClose: () => void;
@@ -26,7 +27,7 @@ const noop = () => {};
  * Compare four live, synchronized previews of the current project.
  * It changes only the animation kind when a card is selected.
  */
-export function MotionCompare({ open, settings, photos, backgroundImage, backgroundDark, grainImage, t, onSelect, onClose }: Props) {
+export function MotionCompare({ open, settings, photos, backgroundImage, backgroundDark, grainImage, endHold = 0, t, onSelect, onClose }: Props) {
   const [page, setPage] = useState(0);
   const pageCount = Math.ceil(ANIMATION_MODES.length / PAGE_SIZE);
   const modes = useMemo(() => ANIMATION_MODES.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), [page]);
@@ -91,6 +92,7 @@ export function MotionCompare({ open, settings, photos, backgroundImage, backgro
                     playing
                     speed={0.9}
                     looping
+                    endHold={endHold}
                     maxDpr={1}
                     maxFps={24}
                     onTime={noop}

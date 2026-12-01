@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { ANIMATION_MODES, CURVE_OPTIONS, RATIO_OPTIONS } from '../data/presets';
 import { getSupportedFormats } from '../engine/exporter';
-import { timelineDuration } from '../engine/renderer.js';
+import { clampEndHold, timelineDuration } from '../engine/renderer.js';
 import { CanvasPreview } from './CanvasPreview';
 import { TimelineEditor } from './TimelineEditor';
 import { MotionCompare } from './MotionCompare';
@@ -63,13 +63,13 @@ interface Props {
 
 const toolItems: Array<{ id: ToolTab; icon: typeof Type }> = [
   { id: 'text', icon: Type }, { id: 'motion', icon: Waves }, { id: 'photos', icon: ImagePlus },
-  { id: 'canvas', icon: Layers3 }, { id: 'export', icon: Download },
+  { id: 'canvas', icon: Layers3 }, { id: 'timing', icon: Clock3 }, { id: 'export', icon: Download },
 ];
 const weightOptions = [300, 400, 500, 700, 900];
 const sizeOptions = [480, 720, 1080, 1440, 2160];
 const fpsOptions = [25, 30, 50];
 const backgroundLabelKey: Record<BackgroundMode, keyof LocaleStrings> = {
-  grain: 'backgroundGrain', photo: 'backgroundPhoto', white: 'backgroundWhite', black: 'backgroundBlack', custom: 'backgroundCustom',
+  grain: 'backgroundGrain', photo: 'backgroundPhoto', white: 'backgroundWhite', black: 'backgroundBlack', custom: 'backgroundCustom', color: 'backgroundColor',
 };
 const isRTLText = (value: string) => /[\u0590-\u08FF]/.test(value);
 const formatClock = (time: number) => {
@@ -94,13 +94,18 @@ export function EditorPage(props: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [hexDraft, setHexDraft] = useState(settings.backgroundColor);
+  const [holdDraft, setHoldDraft] = useState(String(settings.endHold));
   const supported = useMemo(() => getSupportedFormats(), []);
   const photos = useMine && customPhotos.length ? customPhotos : defaultPhotos;
-  const duration = timelineDuration(photos.length);
+  const duration = timelineDuration(photos.length, settings.endHold);
   const exportUrl = useMemo(() => exportResult ? URL.createObjectURL(exportResult.blob) : '', [exportResult]);
   const previewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => { if (exportUrl) URL.revokeObjectURL(exportUrl); }, [exportUrl]);
+
+  useEffect(() => { setHexDraft(settings.backgroundColor); }, [settings.backgroundColor]);
+  useEffect(() => { setHoldDraft(String(settings.endHold)); }, [settings.endHold]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -156,7 +161,7 @@ export function EditorPage(props: Props) {
               <CanvasPreview
                 settings={settings} photos={photos} backgroundImage={backgroundImage} backgroundDark={backgroundDark}
                 grainImage={grainImage} time={currentTime} seekToken={seekToken} playing={playing}
-                speed={speed} looping={looping} onTime={onTime} onPlaybackEnd={() => setPlaying(false)}
+                speed={speed} looping={looping} endHold={settings.endHold} onTime={onTime} onPlaybackEnd={() => setPlaying(false)}
               />
             </div>
             <div className="preview-controls">
@@ -168,7 +173,7 @@ export function EditorPage(props: Props) {
           </div>
 
           <TimelineEditor
-            t={t} duration={duration} currentTime={currentTime} photos={photos}
+            t={t} duration={duration} endHold={settings.endHold} currentTime={currentTime} photos={photos}
             text={settings.text} weight={settings.weight} motionName={t.motionNames[settings.animation]} curve={settings.motion.curve}
             looping={looping} setLooping={setLooping} speed={speed} setSpeed={setSpeed} playing={playing}
             onSeek={handleSeek} onAddPhotos={() => openTool('photos')} onOpenTool={openTool}
@@ -217,6 +222,57 @@ export function EditorPage(props: Props) {
                 <RangeField label={t.angle} value={settings.motion.angle} min={-45} max={45} suffix="°" onChange={value => patchMotion({ angle: value })} />
               </>}
 
+              {activeTool === 'timing' && <>
+                <div className="timing-intro"><Clock3 size={16} /><span>{t.timingIntro}</span></div>
+                <Field label={t.endHold}>
+                  <div className="end-hold-control">
+                    <input
+                      className="end-hold-range"
+                      type="range"
+                      min="0"
+                      max="60"
+                      step="0.5"
+                      value={clampEndHold(settings.endHold)}
+                      onChange={event => { const value = clampEndHold(Number(event.target.value)); setHoldDraft(String(value)); patchSettings({ endHold: value }); }}
+                    />
+                    <label className="end-hold-number"><input
+                      type="number"
+                      min="0"
+                      max="60"
+                      step="0.1"
+                      value={holdDraft}
+                      onChange={event => {
+                        const raw = event.target.value; setHoldDraft(raw);
+                        if (raw.trim() === '') return;
+                        const value = Number(raw);
+                        if (Number.isFinite(value)) patchSettings({ endHold: clampEndHold(value) });
+                      }}
+                      onBlur={() => { const value = clampEndHold(Number(holdDraft)); setHoldDraft(String(value)); patchSettings({ endHold: value }); }}
+                      onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                      aria-label={t.endHold}
+                    /><span>{t.seconds}</span></label>
+                  </div>
+                  <div className="timing-presets">
+                    {[0, 1, 2, 3, 5, 10, 15, 30, 45, 60].map(value => <button key={value} type="button" className={Math.abs(clampEndHold(settings.endHold) - value) < 0.01 ? 'active' : ''} onClick={() => { setHoldDraft(String(value)); patchSettings({ endHold: value }); }}>{value}s</button>)}
+                  </div>
+                  <p className="field-help">{t.endHoldHint}</p>
+                </Field>
+                <Field label={t.playbackRate}>
+                  <RangeField label={t.speed} value={speed} min={0.25} max={2.5} step={0.05} suffix="×" onChange={setSpeed} />
+                </Field>
+                <Field label={t.playback}>
+                  <div className="segmented-control">
+                    <button type="button" className={looping ? 'active' : ''} onClick={() => setLooping(true)}>{t.loop}</button>
+                    <button type="button" className={!looping ? 'active' : ''} onClick={() => setLooping(false)}>{t.once}</button>
+                  </div>
+                </Field>
+                <div className="timing-runtime-card">
+                  <div><span>{t.duration}</span><strong>{duration.toFixed(1)}s</strong></div>
+                  <div><span>{t.totalRuntime}</span><strong>{(duration / Math.max(0.25, speed)).toFixed(1)}s</strong></div>
+                  <small>Includes the final reveal hold.</small>
+                </div>
+              </>}
+
               {activeTool === 'photos' && <>
                 <Field label={t.photoSource}><div className="segmented-control"><button className={!useMine ? 'active' : ''} onClick={() => setUseMine(false)}>{t.samplePhotos}</button><button className={useMine ? 'active' : ''} onClick={() => setUseMine(true)}>{t.yourPhotos}</button></div></Field>
                 {useMine && <label className="upload-card"><Upload size={19} /><strong>{t.addPhotos}</strong><small>JPG, PNG, WEBP</small><input type="file" accept="image/*" multiple onChange={event => { if (event.target.files) onUploadPhotos(Array.from(event.target.files)); event.currentTarget.value = ''; }} /></label>}
@@ -233,9 +289,39 @@ export function EditorPage(props: Props) {
               {activeTool === 'canvas' && <>
                 <Field label={t.aspectRatio}><div className="ratio-grid">{RATIO_OPTIONS.map(ratio => <button key={ratio} className={settings.ratio === ratio ? 'selected' : ''} onClick={() => patchSettings({ ratio })}><span style={{ aspectRatio: ratioCss(ratio) }} />{ratio}</button>)}</div></Field>
                 <Field label={t.background}><div className="background-options">
-                  {(['grain', 'photo', 'white', 'black', 'custom'] as BackgroundMode[]).map(mode => <button key={mode} className={settings.bg === mode ? 'selected' : ''} onClick={() => patchSettings({ bg: mode })}><span className={`background-swatch swatch-${mode}`} />{t[backgroundLabelKey[mode]]}</button>)}
+                  {(['grain', 'photo', 'white', 'black', 'custom', 'color'] as BackgroundMode[]).map(mode => <button key={mode} className={settings.bg === mode ? 'selected' : ''} onClick={() => patchSettings({ bg: mode })}><span className={`background-swatch swatch-${mode}`} />{t[backgroundLabelKey[mode]]}</button>)}
                 </div></Field>
                 {settings.bg === 'custom' && <label className="upload-card compact-upload"><ImagePlus size={18} /><strong>{t.uploadBackground}</strong><input type="file" accept="image/*" onChange={event => { const file = event.target.files?.[0]; if (file) onUploadBackground(file); event.currentTarget.value = ''; }} /></label>}
+                {settings.bg === 'color' && <Field label={t.hexColor}>
+                  <div className="background-color-controls">
+                    <input
+                      className="background-color-picker"
+                      type="color"
+                      value={settings.backgroundColor}
+                      onChange={event => { const value = event.target.value.toLowerCase(); setHexDraft(value); patchSettings({ backgroundColor: value, bg: 'color' }); }}
+                      aria-label={t.backgroundColor}
+                    />
+                    <input
+                      className="field-input background-hex-input"
+                      type="text"
+                      inputMode="text"
+                      spellCheck={false}
+                      autoCapitalize="off"
+                      maxLength={7}
+                      pattern="^#[0-9a-fA-F]{6}$"
+                      value={hexDraft}
+                      onChange={event => {
+                        const value = event.target.value.trim(); setHexDraft(value);
+                        if (/^#[0-9a-fA-F]{6}$/.test(value)) patchSettings({ backgroundColor: value.toLowerCase(), bg: 'color' });
+                      }}
+                      onBlur={() => { if (!/^#[0-9a-fA-F]{6}$/.test(hexDraft)) setHexDraft(settings.backgroundColor); }}
+                      onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                      aria-label={t.hexColor}
+                    />
+                    <span className="hex-color-preview" style={{ background: settings.backgroundColor }} aria-hidden="true" />
+                  </div>
+                  <p className="field-help">Use a six-digit HEX value, for example #252B35.</p>
+                </Field>}
                 <Field label={t.font}><label className="upload-card compact-upload"><Type size={18} /><strong>{customFontName || t.uploadFont}</strong><input type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" onChange={event => { const file = event.target.files?.[0]; if (file) onUploadFont(file); event.currentTarget.value = ''; }} /></label></Field>
               </>}
 
@@ -270,6 +356,7 @@ export function EditorPage(props: Props) {
         backgroundImage={backgroundImage}
         backgroundDark={backgroundDark}
         grainImage={grainImage}
+        endHold={settings.endHold}
         t={t}
         onSelect={mode => { patchSettings({ animation: mode }); setCompareOpen(false); }}
         onClose={() => setCompareOpen(false)}
@@ -279,11 +366,11 @@ export function EditorPage(props: Props) {
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="inspector-field"><span className="inspector-field-label">{label}</span>{children}</label>;
+  return <div className="inspector-field"><span className="inspector-field-label">{label}</span>{children}</div>;
 }
 
-function RangeField({ label, value, min, max, suffix = '', onChange }: { label: string; value: number; min: number; max: number; suffix?: string; onChange: (value: number) => void }) {
-  return <div className="range-field"><div className="range-label"><span>{label}</span><strong>{value}{suffix}</strong></div><input type="range" min={min} max={max} value={value} onChange={event => onChange(Number(event.target.value))} /></div>;
+function RangeField({ label, value, min, max, step = 1, suffix = '', onChange }: { label: string; value: number; min: number; max: number; step?: number; suffix?: string; onChange: (value: number) => void }) {
+  return <div className="range-field"><div className="range-label"><span>{label}</span><strong>{value}{suffix}</strong></div><input type="range" min={min} max={max} step={step} value={value} onChange={event => onChange(Number(event.target.value))} /></div>;
 }
 
 function makeSplitOptions(value: string) {

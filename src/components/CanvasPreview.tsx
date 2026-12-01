@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { drawFrame, positionInTimeline, timelineEnd } from '../engine/renderer.js';
+import { drawFrame, positionInTimeline, timelineDuration } from '../engine/renderer.js';
 import type { PhotoAsset, ProjectSettings } from '../types';
 
 interface Props {
@@ -13,13 +13,14 @@ interface Props {
   playing: boolean;
   speed: number;
   looping: boolean;
+  endHold: number;
   maxDpr?: number;
   maxFps?: number;
   onTime: (time: number) => void;
   onPlaybackEnd: () => void;
 }
 
-export function CanvasPreview({ settings, photos, backgroundImage, backgroundDark, grainImage, time, seekToken, playing, speed, looping, maxDpr = 2, maxFps = 60, onTime, onPlaybackEnd }: Props) {
+export function CanvasPreview({ settings, photos, backgroundImage, backgroundDark, grainImage, time, seekToken, playing, speed, looping, endHold, maxDpr = 2, maxFps = 60, onTime, onPlaybackEnd }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const timeRef = useRef(time);
@@ -96,9 +97,10 @@ export function CanvasPreview({ settings, photos, backgroundImage, backgroundDar
       if (!alive) return;
       let nextTime = startTime + ((now - startAt) / 1000) * speed;
       const count = Math.max(1, photos.length);
-      if (looping) nextTime = positionInTimeline(nextTime, count);
-      else if (nextTime >= timelineEnd(count)) {
-        nextTime = timelineEnd(count);
+      const totalDuration = timelineDuration(count, endHold);
+      if (looping) nextTime = positionInTimeline(nextTime, count, endHold);
+      else if (nextTime >= totalDuration) {
+        nextTime = totalDuration;
         timeRef.current = nextTime;
         onTimeRef.current(nextTime);
         onEndRef.current();
@@ -126,7 +128,7 @@ export function CanvasPreview({ settings, photos, backgroundImage, backgroundDar
     };
     frameId = requestAnimationFrame(tick);
     return () => { alive = false; cancelAnimationFrame(frameId); };
-  }, [playing, speed, looping, photos.length, maxFps]);
+  }, [playing, speed, looping, endHold, photos.length, maxFps]);
 
   return (
     <div className="canvas-preview-host" ref={hostRef}>

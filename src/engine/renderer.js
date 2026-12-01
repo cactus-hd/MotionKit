@@ -66,8 +66,10 @@ export const CL = CYCLE.reduce((a, s) => a + s[1], 0);
 const SWAP_AT = CYCLE.slice(0, 5).reduce((a, s) => a + s[1], 0);
 export const INTRO = .42, GAP = .06, POP = .46, PRE = INTRO + GAP + POP;
 export function stateAt(t, photoCount = 1) {
-  const N = Math.max(1, photoCount), T = PRE + CL * N;
-  if (t >= T) t = PRE + ((t - PRE) % (T - PRE));
+  const N = Math.max(1, photoCount);
+  const finalRevealEnd = timelineEnd(N);
+  if (t >= finalRevealEnd) return { w: OPEN, h: PH, idx: N - 1, since: CYCLE[0][1] + CYCLE[1][1] };
+  t = Math.max(0, t);
   let w = LINE, h = PH, idx = 0, since = 0;
   if (t < INTRO) h = PH * settle(clamp(t / INTRO));
   else if (t < INTRO + GAP) {}
@@ -213,6 +215,22 @@ function focusDraw(ctx, img, x, y, w, h, fx, fy, z) {
   dx = cx + (dx - cx) * z; dy = cy + (dy - cy) * z;
   ctx.drawImage(img, dx, dy, dw * z, dh * z);
 }
+export function normalizeHexColor(value, fallback = '#252b35') {
+  const input = typeof value === 'string' ? value.trim() : '';
+  if (/^#[0-9a-f]{6}$/i.test(input)) return input.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(input)) return `#${input.slice(1).split('').map(ch => ch + ch).join('')}`.toLowerCase();
+  return fallback;
+}
+
+export function isDarkHexColor(value) {
+  const hex = normalizeHexColor(value);
+  const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255);
+  const linear = channels.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  // Pick whichever of black/white yields the stronger readable contrast.
+  return luminance < 0.179;
+}
+
 export function drawFrame(ctx, W, H, t, options, override = null) {
   const { settings: S, photos: photoList, backgroundImage: bgImg = null, backgroundDark: bgDark = false, grainImage: grainImg = { naturalWidth: 0 }, backgroundSpin = 9 } = options;
   const ov = override;
@@ -227,6 +245,10 @@ export function drawFrame(ctx, W, H, t, options, override = null) {
     ctx.fillRect(0, 0, W, H);
   } else if (S.bg === 'custom' && bgImg) {
     coverDraw(ctx, bgImg, 0, 0, W, H, .5, .5, 1); dark = bgDark;
+  } else if (S.bg === 'color') {
+    const customColor = normalizeHexColor(S.backgroundColor);
+    dark = isDarkHexColor(customColor);
+    ctx.fillStyle = customColor; ctx.fillRect(0, 0, W, H);
   } else {
     dark = S.bg === 'black';
     ctx.fillStyle = dark ? '#0f0f10' : (S.bg === 'white' ? '#ffffff' : '#f3f3f3'); ctx.fillRect(0, 0, W, H);
@@ -316,17 +338,29 @@ export function drawFrame(ctx, W, H, t, options, override = null) {
 }
 
 
-export function timelineDuration(photoCount = 1) {
-  return PRE + CL * Math.max(1, photoCount);
-}
-
 export function timelineEnd(photoCount = 1) {
-  return PRE + (Math.max(1, photoCount) - 1) * CL + .78 + 2.05;
+  // The one-shot motion ends at the fully-open hold of the final image,
+  // before the next closing/swap cycle begins.
+  const count = Math.max(1, Math.floor(Number.isFinite(photoCount) ? photoCount : 1));
+  const finalOpenHold = CYCLE[0][1] + CYCLE[1][1];
+  return PRE + (count - 1) * CL + finalOpenHold;
 }
 
-export function positionInTimeline(time, photoCount = 1) {
-  const total = timelineDuration(photoCount);
-  return time < total ? time : PRE + ((time - PRE) % (total - PRE));
+export function clampEndHold(value) {
+  const seconds = Number.isFinite(Number(value)) ? Number(value) : 0;
+  return Math.round(Math.max(0, Math.min(60, seconds)) * 10) / 10;
+}
+
+export function timelineDuration(photoCount = 1, endHold = 0) {
+  return timelineEnd(photoCount) + clampEndHold(endHold);
+}
+
+export function positionInTimeline(time, photoCount = 1, endHold = 0) {
+  const total = timelineDuration(photoCount, endHold);
+  const value = Math.max(0, Number.isFinite(time) ? time : 0);
+  if (value <= total) return value;
+  const period = Math.max(0.001, total - PRE);
+  return PRE + ((value - PRE) % period);
 }
 
 export function getTimelineConstants() {

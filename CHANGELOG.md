@@ -1,0 +1,64 @@
+## 0.6.0 — Timeline duration and custom canvas colour
+
+- Added a configurable final-reveal hold from 0 to 60 seconds.
+- Unified timeline, preview, play-once and animated export duration calculations.
+- Added a dedicated Timing inspector with hold presets and fine playback speed control.
+- Added custom HEX background colour selection with readable foreground contrast.
+- Added a visible end-hold segment to the image timeline.
+- Kept existing project records and `.wcap` backups compatible through default-setting migration.
+
+# Changelog
+
+## 4.4.0 — Liquid Glass contrast fix, synchronized reveal, Motion Compare
+
+- Set the Liquid Glass brightness optic to neutral (`0`); positive brightness had created an opaque white veil over Home surfaces.
+- Kept explicit high-contrast foreground colors on creation cards, Import and bottom navigation.
+- Unified the text split distance and image aperture for all 12 animation modes so every style begins with a compact word and separates only as the reveal opens.
+- Added Motion Compare: four live previews of the current word, images and canvas settings; selecting a preview applies its animation style.
+- Started comparisons at the first visible reveal frame and capped comparison canvases at 24 FPS / 1× DPR to reduce mobile GPU load.
+- Added regression tests for animation choreography, Liquid Glass brightness, Home contrast and Motion Compare behavior.
+
+## 4.3.0 — Contrast-safe Home, unified reveal choreography, Motion Compare
+
+- Fixed the Liquid Glass brightness optic that had laid an opaque white veil over Home controls; the primary cards, import action and navigation now retain a dark tint with explicit high-contrast text.
+- Unified the text gap and image-mask aperture on the same eased progress value for all 12 animation styles.
+- Rendered each animation mask at its full design aperture and clipped it to the live gap, preventing early text separation or mask/text desynchronization.
+- Added Motion Compare: four live, synchronized previews at a time using the current word, photo sequence, canvas, and motion settings; selecting a preview applies that style.
+- Added regression tests for the compact-to-open text choreography and preserved capsule aperture measurements.
+
+## 4.2.0 — Dark Liquid Glass workspace and English-only UI
+
+- Removed the Persian interface and Persian sample-image set.
+- Kept Vazirmatn/Ravi font fallbacks and Arabic-script Canvas shaping for user-authored project text.
+- Rebuilt Home surfaces in a restrained dark palette to match the Editor.
+- Added selective Liquid Glass materials for primary actions, import, project menus and navigation.
+- Preserved a CSS frosted-material fallback for browsers without live DOM refraction.
+
+
+## 4.0.0 — Independent React/TypeScript rebuild
+
+- Rebuilt the application shell with React 19, TypeScript and Vite.
+- Reworked Home into a compact creation and motion-library workspace.
+- Reworked the editor around a large live preview, real image/motion tracks and a contextual tool inspector.
+- Kept the deterministic Canvas 2D rendering core and 12 animation modes.
+- Initially scoped the interface and sample-photo sets to English and Persian (superseded by 4.2.0 English-only UI).
+- Isolated local project storage under a new V4 IndexedDB database while keeping `.wcap` import/export.
+- Added test coverage for locale scope, timeline behavior and project backup integrity.
+
+## 4.1.0 — Editor interaction and visual refinement
+
+- Rebuilt the editor stage around the supplied frame-first mobile reference.
+- Added a synchronized horizontal timeline viewport, fixed track labels, direct ruler scrubbing, draggable playhead handle, photo clip selection and a dedicated range scrubber.
+- Removed the invisible full-track range overlay that blocked mobile thumbnail and track interactions.
+- Kept the chronological timeline axis left-to-right for a consistent editing coordinate system.
+- Reduced generic eyebrow labels, numbered decoration and repeated card actions on Home.
+- Kept the canvas renderer, project storage and export pipeline unchanged.
+
+
+## 4.5.0 — Motion Kit rebrand and navigation dock
+
+- Renamed the product UI and package to Motion Kit.
+- Added the supplied logo as `public/logo.png`, app icon and header/fallback lockup.
+- Rebuilt bottom navigation as a four-icon outlined capsule with a separate circular create action.
+- Added a real Projects destination that scrolls to the existing project library.
+- Preserved the existing IndexedDB database and `.wcap` format for project and backup compatibility.

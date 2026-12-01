@@ -1,15 +1,15 @@
 export type Language = 'en';
 export type Ratio = '1:1' | '4:5' | '9:16' | '16:9';
-export type BackgroundMode = 'grain' | 'photo' | 'white' | 'black' | 'custom';
+export type BackgroundMode = 'grain' | 'photo' | 'white' | 'black' | 'custom' | 'color';
 export type AnimationKind = 'capsule' | 'portal' | 'wave' | 'shutter' | 'iris' | 'diamond' | 'diagonal' | 'blinds' | 'cross' | 'ripple' | 'orbit' | 'scan';
 export type CurveKind = 'native' | 'smooth' | 'easeOut' | 'easeInOut' | 'snap' | 'spring';
 export type ExportFormat = 'gif' | 'webm' | 'mp4' | 'png' | 'jpeg' | 'webp';
-export type ToolTab = 'text' | 'motion' | 'photos' | 'canvas' | 'export';
+export type ToolTab = 'text' | 'motion' | 'photos' | 'canvas' | 'timing' | 'export';
 
 export interface MotionSettings { curve: CurveKind; energy: number; detail: number; angle: number; }
 export interface ProjectSettings {
   text: string; splitAt: string; weight: number; kashida: number; ratio: Ratio;
-  bg: BackgroundMode; animation: AnimationKind; family: string; motion: MotionSettings;
+  bg: BackgroundMode; backgroundColor: string; endHold: number; animation: AnimationKind; family: string; motion: MotionSettings;
 }
 export interface ExportProgress { progress: number; phase: 'rendering' | 'encoding' | 'finalizing'; }
 
