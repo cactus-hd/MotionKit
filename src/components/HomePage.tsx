@@ -285,7 +285,7 @@ export function SettingsPage(props: Props) {
             <div className="settings-card-copy"><strong>Arabic-script font fallback</strong><p>Vazirmatn remains available for projects that contain right-to-left text.</p></div>
           </section>
         </GlassSurface>
-        <div className="settings-version"><BrandLogo /><span>Motion Kit</span><code>0.6.0</code></div>
+        <div className="settings-version"><BrandLogo /><span>Motion Kit</span><code>0.7.0</code></div>
       </main>
       <BottomNav page={activePage} t={t} onNavigate={onNavigate} onCreate={onCreate} />
     </div>

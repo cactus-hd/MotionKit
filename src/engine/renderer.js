@@ -361,8 +361,10 @@ export function drawFrame(ctx, W, H, t, options, override = null) {
     const drawCurrentPhoto = (cx, cy2, fw, fh, zoom = 1) => {
       if (!currentPhoto || !currentPhoto.img) return;
       const x = cx - fw / 2, y = cy2 - fh / 2;
-      if (currentPhoto.focus) focusDraw(ctx, currentPhoto.img, x, y, fw, fh, currentPhoto.focus[0], currentPhoto.focus[1], zoom);
-      else coverDraw(ctx, currentPhoto.img, x, y, fw, fh, currentPhoto.pos[0], currentPhoto.pos[1], zoom);
+      const photoZoom = Math.max(1, Math.min(3, Number(currentPhoto.zoom) || 1));
+      const combinedZoom = zoom * photoZoom;
+      if (currentPhoto.focus) focusDraw(ctx, currentPhoto.img, x, y, fw, fh, currentPhoto.focus[0], currentPhoto.focus[1], combinedZoom);
+      else coverDraw(ctx, currentPhoto.img, x, y, fw, fh, currentPhoto.pos[0], currentPhoto.pos[1], combinedZoom);
     };
     // Render each mode against its full design aperture, then clip it to the
     // exact live gap between the two text fragments. The mask and typography

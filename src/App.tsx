@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { HomePage, SettingsPage, TemplatesPage } from './components/HomePage';
@@ -11,9 +11,11 @@ import { normalizeTextCustomization } from './engine/text-style.js';
 import { downloadExport, renderExport } from './engine/exporter';
 import { ProjectStore, createProjectId } from './project-store.js';
 import { createProjectBackupBlob, readProjectBackupFile } from './project-backup.js';
+import { enqueueSerial } from './serial-queue.js';
+import { createEditorDocument, createHistoryState, editorHistoryReducer, moveItem, normalizePhotoFrame } from './editor-history.js';
 import { getMessages } from './i18n';
 import type { ExportProgress, ExportResult } from './engine/exporter';
-import type { ExportSettings, Language, PhotoAsset, ProjectRecord, ProjectSettings, ProjectSummary } from './types';
+import type { ExportSettings, Language, PhotoAsset, PhotoFrameSettings, ProjectRecord, ProjectSettings, ProjectSummary } from './types';
 import './styles.css';
 
  type Page = 'home' | 'templates' | 'projects' | 'settings' | 'editor';
@@ -58,7 +60,28 @@ function App() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState('');
-  const [settings, setSettings] = useState<ProjectSettings>({ ...DEFAULT_SETTINGS, text: wordFor(language) });
+  const [editorHistory, dispatchEditorHistory] = useReducer(
+    editorHistoryReducer,
+    undefined,
+    () => createHistoryState(createEditorDocument({ ...DEFAULT_SETTINGS, text: wordFor(language) })),
+  );
+  const { settings, photoFrames, photoOrder } = editorHistory.present;
+  const setSettings = useCallback((update: ProjectSettings | ((previous: ProjectSettings) => ProjectSettings)) => {
+    dispatchEditorHistory({ type: 'update', field: 'settings', update, group: 'settings' });
+  }, []);
+  const setPhotoFrames = useCallback((update: Record<string, PhotoFrameSettings> | ((previous: Record<string, PhotoFrameSettings>) => Record<string, PhotoFrameSettings>), group = 'photo-frames') => {
+    dispatchEditorHistory({ type: 'update', field: 'photoFrames', update, group });
+  }, []);
+  const setPhotoOrder = useCallback((update: string[] | ((previous: string[]) => string[])) => {
+    dispatchEditorHistory({ type: 'update', field: 'photoOrder', update, group: 'photo-order' });
+  }, []);
+  const resetEditorDocument = useCallback((document: ReturnType<typeof createEditorDocument>) => {
+    dispatchEditorHistory({ type: 'reset', document });
+  }, []);
+  const undoEditor = useCallback(() => dispatchEditorHistory({ type: 'undo' }), []);
+  const redoEditor = useCallback(() => dispatchEditorHistory({ type: 'redo' }), []);
+  const canUndo = editorHistory.past.length > 0;
+  const canRedo = editorHistory.future.length > 0;
   const [exportSettings, setExportSettings] = useState<ExportSettings>({ ...DEFAULT_EXPORT });
   const [defaultPhotos, setDefaultPhotos] = useState<PhotoAsset[]>([]);
   const [customPhotos, setCustomPhotos] = useState<PhotoAsset[]>([]);
@@ -87,8 +110,20 @@ function App() {
   const [toast, setToast] = useState<{ message: string; error?: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const backgroundUrlRef = useRef('');
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const customPhotosRef = useRef<PhotoAsset[]>(customPhotos);
-  const activePhotos = useMemo(() => useMine && customPhotos.length ? customPhotos : defaultPhotos, [useMine, customPhotos, defaultPhotos]);
+  const activePhotos = useMemo(() => {
+    const source = useMine && customPhotos.length ? customPhotos : defaultPhotos;
+    const order = new Map(photoOrder.map((id, index) => [id, index]));
+    return source
+      .slice()
+      .sort((a, b) => (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.id) ?? Number.MAX_SAFE_INTEGER))
+      .map(photo => {
+        const frame = photoFrames[photo.id];
+        if (!frame) return photo;
+        return { ...photo, pos: frame.pos || photo.pos, zoom: frame.zoom ?? photo.zoom ?? 1, focus: Object.prototype.hasOwnProperty.call(frame, 'focus') ? frame.focus : photo.focus };
+      });
+  }, [useMine, customPhotos, defaultPhotos, photoFrames, photoOrder]);
 
   const refreshProjects = useCallback(async () => {
     setProjectsLoading(true); setProjectsError('');
@@ -135,7 +170,7 @@ function App() {
     return () => window.clearTimeout(timer);
   // Save after any project state change. The callback reads the current React state.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, projectId, language, settings, exportSettings, defaultPhotos, customPhotos, useMine, backgroundBlob, backgroundName, customFontBuffer, customFontName, speed, looping, projectName, manualTitle, grainImage, backgroundImage, backgroundDark]);
+  }, [page, projectId, language, settings, photoFrames, photoOrder, exportSettings, defaultPhotos, customPhotos, useMine, backgroundBlob, backgroundName, customFontBuffer, customFontName, speed, looping, projectName, manualTitle, grainImage, backgroundImage, backgroundDark]);
 
   useEffect(() => {
     if (!toast) return;
@@ -144,6 +179,16 @@ function App() {
   }, [toast]);
 
   useEffect(() => { customPhotosRef.current = customPhotos; }, [customPhotos]);
+
+  // Keep the user's uploaded-photo array in the same order as history so a
+  // source switch or Undo followed by Save cannot silently reorder their assets.
+  useEffect(() => {
+    if (!photoOrder.length || customPhotos.length < 2) return;
+    const order = new Map(photoOrder.map((id, index) => [id, index]));
+    const ordered = customPhotos.slice().sort((a, b) => (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+    if (ordered.every((photo, index) => photo.id === customPhotos[index]?.id)) return;
+    setCustomPhotos(ordered);
+  }, [photoOrder, customPhotos]);
 
   useEffect(() => () => {
     revokePhotoAssets(customPhotosRef.current);
@@ -158,27 +203,29 @@ function App() {
     if (!manualTitle) setProjectName((settings.text || t.untitled).slice(0, 90));
   }, [settings.text, manualTitle, t.untitled]);
 
-  const saveCurrentProject = async () => {
+  const saveCurrentProject = async (refreshList = false) => {
     if (!projectId) return;
     try {
       setSaveStatus(t.saving);
-      const customPhotoRecords = useMine ? customPhotos.filter(photo => photo.blob).map(photo => ({ blob: photo.blob!, pos: photo.pos, focus: photo.focus || null })) : [];
+      // Keep uploaded assets with the project even when the current preview is switched to sample photos.
+      const customPhotoRecords = customPhotos.filter(photo => !photo.isDefault && photo.blob).map(photo => ({ id: photo.id, blob: photo.blob!, pos: photo.pos, focus: photo.focus || null, zoom: photo.zoom || 1 }));
       const record: ProjectRecord = {
         id: projectId,
         title: (projectName || settings.text || t.untitled).slice(0, 90),
         language, manualTitle, settings,
         photos: customPhotoRecords,
+        photoFrames, photoOrder: activePhotos.map(photo => photo.id),
         useMine,
         speed, looping,
         export: exportSettings,
         background: backgroundBlob ? { blob: backgroundBlob, name: backgroundName } : null,
         font: customFontBuffer ? { buffer: customFontBuffer, name: customFontName } : null,
         thumbnail: createThumbnail(settings, activePhotos, backgroundImage, backgroundDark, grainImage),
-        updatedAt: Date.now(), version: 7,
+        updatedAt: Date.now(), version: 9,
       };
-      await ProjectStore.put(record);
+      await enqueueSerial(saveQueueRef, () => ProjectStore.put(record));
       setSaveStatus(t.projectSaved);
-      await refreshProjects();
+      if (refreshList) await refreshProjects();
     } catch (error) {
       setSaveStatus(error instanceof Error ? error.message : 'Save failed');
     }
@@ -195,7 +242,7 @@ function App() {
   const resetCurrentProject = () => {
     if (!window.confirm(t.resetConfirm)) return;
     clearCustomAssets();
-    setSettings({ ...DEFAULT_SETTINGS, text: wordFor(language), family: DEFAULT_SETTINGS.family, motion: { ...DEFAULT_SETTINGS.motion } });
+    resetEditorDocument(createEditorDocument({ ...DEFAULT_SETTINGS, text: wordFor(language), family: DEFAULT_SETTINGS.family, motion: { ...DEFAULT_SETTINGS.motion } }, {}, []));
     setExportSettings({ ...DEFAULT_EXPORT }); setSpeed(1); setLooping(true); setCurrentTime(0); setSeekToken(value => value + 1); setPlaying(true); setExportResult(null);
     setProjectName(wordFor(language)); setManualTitle(false);
   };
@@ -217,7 +264,7 @@ function App() {
       const details = RECIPES.find(item => item.id === recipe.id);
       if (details) nextSettings.motion = { ...details.motion };
     }
-    setSettings(nextSettings); setExportSettings({ ...DEFAULT_EXPORT }); setSpeed(1); setLooping(true);
+    resetEditorDocument(createEditorDocument(nextSettings, {}, [])); setExportSettings({ ...DEFAULT_EXPORT }); setSpeed(1); setLooping(true);
     setProjectId(createProjectId()); setProjectName(nextSettings.text); setManualTitle(false);
     setCurrentTime(0); setSeekToken(value => value + 1); setPlaying(true); setExportResult(null); setSaveStatus(t.saving);
     setPage('editor');
@@ -241,7 +288,9 @@ function App() {
       }
       savedSettings.backgroundColor = normalizeHexColor(savedSettings.backgroundColor, DEFAULT_SETTINGS.backgroundColor);
       savedSettings.endHold = clampEndHold(savedSettings.endHold);
-      setSettings(savedSettings);
+      const restoredFrames = Object.fromEntries(Object.entries(record.photoFrames || {}).slice(0, 100).map(([id, frame]) => [id.slice(0, 120), normalizePhotoFrame(frame)]));
+      const restoredOrder = Array.isArray(record.photoOrder) ? record.photoOrder.filter((id): id is string => typeof id === 'string' && id.length <= 120).slice(0, 100) : [];
+      resetEditorDocument(createEditorDocument(savedSettings, restoredFrames, restoredOrder));
       setExportSettings(makeExportSettings(record.export as unknown as Record<string, unknown>));
       const savedSpeed = Number(record.speed);
       setSpeed(Number.isFinite(savedSpeed) ? Math.max(0.25, Math.min(2.5, savedSpeed)) : 1);
@@ -256,7 +305,7 @@ function App() {
         setBackgroundImage(image); setBackgroundDark(await imageLooksDark(image));
         setBackgroundBlob(record.background.blob); setBackgroundName(record.background.name || 'Background');
       }
-      const loaded = await Promise.all((record.photos || []).map(photo => loadBlobPhoto(photo.blob, 'Uploaded image', photo.pos || [0.5, 0.5], photo.focus || null)));
+      const loaded = await Promise.all((record.photos || []).map(photo => loadBlobPhoto(photo.blob, 'Uploaded image', photo.pos || [0.5, 0.5], photo.focus || null, photo.zoom || 1, photo.id)));
       setCustomPhotos(loaded); setUseMine(!!record.useMine);
       setPage('editor');
     } catch (error) {
@@ -266,7 +315,7 @@ function App() {
 
   const finishEditing = async () => {
     setPlaying(false);
-    await saveCurrentProject();
+    await saveCurrentProject(true);
     setProjectId(null); setPage('home');
     await refreshProjects();
   };
@@ -283,11 +332,34 @@ function App() {
   };
 
   const removePhoto = (id: string) => {
+    setPhotoFrames(previous => { const next = { ...previous }; delete next[id]; return next; }, `photo:${id}`);
+    setPhotoOrder(previous => previous.filter(photoId => photoId !== id));
     setCustomPhotos(previous => {
       const target = previous.find(photo => photo.id === id);
       if (target?.src.startsWith('blob:')) URL.revokeObjectURL(target.src);
       return previous.filter(photo => photo.id !== id);
     });
+  };
+
+  const updatePhotoFrame = (id: string, patch: Partial<PhotoFrameSettings>) => {
+    const photo = activePhotos.find(item => item.id === id);
+    if (!photo) return;
+    setPhotoFrames(previous => {
+      const current = previous[id] || { pos: photo.pos, zoom: photo.zoom || 1, focus: photo.focus || null };
+      const next = normalizePhotoFrame({ ...current, ...patch }, photo);
+      return { ...previous, [id]: next };
+    }, `photo:${id}`);
+  };
+
+  const reorderPhotos = (fromIndex: number, toIndex: number) => {
+    const currentIds = activePhotos.map(photo => photo.id);
+    const nextIds = moveItem(currentIds, fromIndex, toIndex);
+    if (nextIds.every((id, index) => id === currentIds[index])) return;
+    setPhotoOrder(nextIds);
+    if (useMine && customPhotos.length) {
+      const customById = new Map(customPhotos.map(photo => [photo.id, photo]));
+      setCustomPhotos(nextIds.map(id => customById.get(id)).filter((photo): photo is PhotoAsset => !!photo));
+    }
   };
 
   const uploadBackground = async (file: File) => {
@@ -317,7 +389,7 @@ function App() {
     try {
       const imported = await readProjectBackupFile(file, { newId: safeId(), importSuffix: 'imported', fallbackTitle: t.untitled }) as ProjectRecord;
       imported.language = 'en';
-      imported.version = 7;
+      imported.version = 9;
       await ProjectStore.put(imported);
       await refreshProjects();
       await openProject(imported.id);
@@ -338,7 +410,7 @@ function App() {
   const duplicateProject = async (id: string) => {
     const current = await ProjectStore.get(id) as ProjectRecord | undefined;
     if (!current) return;
-    const duplicate = { ...current, id: safeId(), title: `${current.title || t.untitled} copy`, manualTitle: true, updatedAt: Date.now(), version: 7 };
+    const duplicate = { ...current, id: safeId(), title: `${current.title || t.untitled} copy`, manualTitle: true, updatedAt: Date.now(), version: 9 };
     await ProjectStore.put(duplicate); await refreshProjects();
   };
 
@@ -399,13 +471,14 @@ function App() {
             <EditorPage
               t={t} settings={settings} setSettings={setSettings}
               exportSettings={exportSettings} setExportSettings={setExportSettings}
-              defaultPhotos={defaultPhotos} customPhotos={customPhotos} useMine={useMine} setUseMine={setUseMine}
-              onUploadPhotos={uploadPhotos} onRemovePhoto={removePhoto}
+              activePhotos={activePhotos} customPhotos={customPhotos} useMine={useMine} setUseMine={setUseMine}
+              onUploadPhotos={uploadPhotos} onRemovePhoto={removePhoto} onUpdatePhotoFrame={updatePhotoFrame} onReorderPhotos={reorderPhotos}
               backgroundImage={backgroundImage} backgroundDark={backgroundDark} grainImage={grainImage}
               onUploadBackground={uploadBackground} customFontName={customFontName} onUploadFont={uploadFont}
               speed={speed} setSpeed={setSpeed} looping={looping} setLooping={setLooping}
               projectName={projectName} setProjectName={value => { setProjectName(value); setManualTitle(true); }}
               onDone={() => void finishEditing()} onBackup={() => { if (projectId) void backupProject(projectId); }} onReset={resetCurrentProject}
+              onUndo={undoEditor} onRedo={redoEditor} canUndo={canUndo} canRedo={canRedo} onSave={() => void saveCurrentProject(true)}
               currentTime={currentTime} onTime={setCurrentTime} seekToken={seekToken} onSeek={handleSeek}
               playing={playing} setPlaying={setPlaying} onExport={() => void exportAnimation()}
               onCancelExport={() => abortRef.current?.abort()} exportProgress={exportProgress}

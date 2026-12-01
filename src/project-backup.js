@@ -30,8 +30,10 @@ function dataURLToBlob(value, expectedPrefix = '') {
 
 export async function createProjectBackupBlob(project) {
   const photos = await Promise.all((project.photos || []).map(async photo => ({
+    id: photo.id || null,
     pos: photo.pos || [.5, .5],
     focus: photo.focus || null,
+    zoom: photo.zoom || 1,
     dataUrl: photo.blob ? await blobToDataURL(photo.blob) : null,
   })));
   const background = project.background?.blob
@@ -63,8 +65,10 @@ export async function readProjectBackupFile(file, options = {}) {
     if (!photo?.dataUrl) return null;
     return {
       blob: dataURLToBlob(photo.dataUrl, 'image/'),
+      id: typeof photo.id === 'string' && photo.id.length <= 120 ? photo.id : undefined,
       pos: Array.isArray(photo.pos) && photo.pos.length === 2 ? photo.pos : [.5, .5],
       focus: Array.isArray(photo.focus) && photo.focus.length === 2 ? photo.focus : null,
+      zoom: Number.isFinite(Number(photo.zoom)) ? Math.max(1, Math.min(3, Number(photo.zoom))) : 1,
     };
   }));
   const background = source.background?.dataUrl

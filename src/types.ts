@@ -25,12 +25,14 @@ export interface ExportSettings {
 }
 export interface PhotoAsset {
   id: string; img: HTMLImageElement; src: string; name: string; blob?: Blob;
-  pos: [number, number]; focus?: [number, number] | null; isDefault?: boolean;
+  pos: [number, number]; focus?: [number, number] | null; zoom?: number; isDefault?: boolean;
 }
-export interface PersistedPhoto { blob: Blob; pos: [number, number]; focus?: [number, number] | null; }
+export interface PhotoFrameSettings { pos: [number, number]; zoom: number; focus?: [number, number] | null; }
+export interface PersistedPhoto { id?: string; blob: Blob; pos: [number, number]; focus?: [number, number] | null; zoom?: number; }
 export interface ProjectRecord {
   id: string; title: string; language: Language; manualTitle: boolean; settings: ProjectSettings;
   photos: PersistedPhoto[]; useMine: boolean; speed: number; looping: boolean; export: ExportSettings;
+  photoFrames?: Record<string, PhotoFrameSettings>; photoOrder?: string[];
   background?: { blob: Blob; name: string } | null; font?: { buffer: ArrayBuffer; name: string } | null;
   thumbnail?: string; updatedAt: number; version: number;
 }

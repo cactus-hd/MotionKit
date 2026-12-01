@@ -1,4 +1,4 @@
-# Motion Kit · 0.6.5
+# Motion Kit · 0.7.0
 
 A standalone, local-first motion studio for building typographic photo-reveal animations. The interface is built with React and TypeScript; the frame renderer remains a deterministic Canvas 2D engine so preview and exports share the same composition and timing.
 
@@ -7,10 +7,12 @@ A standalone, local-first motion studio for building typographic photo-reveal an
 - 12 reveal modes with synchronized text compression, image aperture and word separation.
 - Per-project motion curve, energy, detail, angle, typography, canvas ratio and background controls, including custom HEX canvas colours.
 - Typography customization: automatic or custom text colour, per-word colour overrides, italic, blur/glow/shadow/outline effects, and horizontal / vertical placement.
-- Live Canvas preview, touch-first timeline, and Motion Compare with four simultaneous style previews.
+- Live Canvas preview, touch-first timeline with zoom and frame snapping, photo reordering, per-image crop framing, safe-area guides, and Motion Compare with four simultaneous style previews.
 - Editable final-reveal hold from 0–60 seconds, playback-rate control, loop / play-once behavior, and a dedicated timing inspector.
 - Motion Library with six editable starting recipes.
 - Home workspace with recent projects, duplicate, rename, delete, import and portable backup.
+- Editor workflow: bounded Undo/Redo history for composition, image framing and order; coalesced slider history; keyboard shortcuts; serialized IndexedDB autosave; and explicit save state.
+- Quick export profiles for Reels/TikTok, portrait feed, square posts and landscape video.
 - Four-destination bottom navigation (Home, Templates, Projects and Settings) plus a separate create button.
 - Motion Kit brand lockup uses the supplied `public/logo.png` asset.
 - IndexedDB project persistence with uploaded images, custom backgrounds and custom fonts.
@@ -45,7 +47,7 @@ npm run preview
 npm test
 ```
 
-The dependency-free Node tests cover renderer registration, synchronized reveal choreography, timeline interactions and duration, custom background colours, text styling and word-level colour overrides, English-only locale scope, and portable project backup round-trips.
+The dependency-free Node tests cover renderer registration, synchronized reveal choreography, timeline interactions, zoom and snapping, image framing and order, undo/redo history, export profiles, duration, custom background colours, text styling and word-level colour overrides, English-only locale scope, and portable project backup round-trips.
 
 ## Architecture
 
@@ -95,3 +97,14 @@ The included `vercel.json` configures the Vite build output (`dist`) and static 
 - Added custom HEX canvas backgrounds with contrast-aware text rendering.
 - Extended the image track to show the final hold as a separate timeline segment.
 - Older projects are migrated by merging the new defaults; existing image backgrounds and project backups remain compatible.
+
+## V0.7.0 — Production workflow and composition tools
+
+- Added bounded Undo/Redo history for composition settings, per-image framing and photo order; rapid slider changes are coalesced into a single history step.
+- Added keyboard workflow shortcuts for playback, frame stepping, save, export, undo/redo and timeline boundaries.
+- Added timeline zoom from 50% to 250%, frame snapping and drag-to-reorder image clips.
+- Added per-image framing controls for horizontal/vertical crop position and zoom, persisted in IndexedDB and `.wcap` backups.
+- Added safe-area and thirds guides for composition checks in the preview.
+- Added four quick export profiles for common social and landscape formats.
+- Serialized IndexedDB writes to prevent overlapping autosaves from racing, and limited project-list refresh to explicit saves.
+- Added defensive crop normalization and accessible keyboard handling for native controls.

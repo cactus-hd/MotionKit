@@ -14,15 +14,17 @@ interface Props {
   speed: number;
   looping: boolean;
   endHold: number;
+  showGuides?: boolean;
   maxDpr?: number;
   maxFps?: number;
   onTime: (time: number) => void;
   onPlaybackEnd: () => void;
 }
 
-export function CanvasPreview({ settings, photos, backgroundImage, backgroundDark, grainImage, time, seekToken, playing, speed, looping, endHold, maxDpr = 2, maxFps = 60, onTime, onPlaybackEnd }: Props) {
+export function CanvasPreview({ settings, photos, backgroundImage, backgroundDark, grainImage, time, seekToken, playing, speed, looping, endHold, showGuides = false, maxDpr = 2, maxFps = 60, onTime, onPlaybackEnd }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const guideRef = useRef<HTMLDivElement | null>(null);
   const timeRef = useRef(time);
   const onTimeRef = useRef(onTime);
   const onEndRef = useRef(onPlaybackEnd);
@@ -43,6 +45,7 @@ export function CanvasPreview({ settings, photos, backgroundImage, backgroundDar
       const dpr = Math.min(Math.max(0.5, maxDpr), window.devicePixelRatio || 1);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
+      if (guideRef.current) { guideRef.current.style.width = `${width}px`; guideRef.current.style.height = `${height}px`; }
       const pixelWidth = Math.max(2, Math.round(width * dpr));
       const pixelHeight = Math.max(2, Math.round(height * dpr));
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -65,6 +68,15 @@ export function CanvasPreview({ settings, photos, backgroundImage, backgroundDar
     void document.fonts.ready.then(() => { if (alive) draw(); });
     return () => { alive = false; observer.disconnect(); };
   }, [settings, photos, backgroundImage, backgroundDark, grainImage, maxDpr]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const guides = guideRef.current;
+    if (canvas && guides) {
+      guides.style.width = canvas.style.width || `${canvas.clientWidth}px`;
+      guides.style.height = canvas.style.height || `${canvas.clientHeight}px`;
+    }
+  }, [showGuides, settings.ratio]);
 
   useEffect(() => {
     timeRef.current = time;
@@ -133,6 +145,7 @@ export function CanvasPreview({ settings, photos, backgroundImage, backgroundDar
   return (
     <div className="canvas-preview-host" ref={hostRef}>
       <canvas ref={canvasRef} className="canvas-preview" aria-label="Live animation preview" />
+      {showGuides && <div className="canvas-guide-overlay" ref={guideRef} aria-hidden="true"><i className="guide-third-v guide-third-v-one" /><i className="guide-third-v guide-third-v-two" /><i className="guide-third-h guide-third-h-one" /><i className="guide-third-h guide-third-h-two" /><i className="guide-safe-area" /></div>}
     </div>
   );
 }

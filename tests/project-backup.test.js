@@ -5,7 +5,9 @@ import { createProjectBackupBlob, readProjectBackupFile } from '../src/project-b
 const sampleProject = () => ({
   id: 'old-id', title: 'Studio test', language: 'fa', manualTitle: true,
   settings: { text: 'آزمایش', animation: 'ripple', bg: 'color', backgroundColor: '#1c2a3b', endHold: 8.5, textColor: '#f5f5f5', wordColors: { IT: '#00ff88' }, italic: true, textEffect: 'glow', textEffectAmount: 7, textAlignX: 'right', textAlignY: 'top', motion: { curve: 'spring', energy: 72, detail: 41, angle: 14 } },
-  photos: [{ blob: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }), pos: [0.3, 0.7], focus: [0.4, 0.5] }],
+  photos: [{ id: 'custom-photo-1', blob: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }), pos: [0.3, 0.7], focus: [0.4, 0.5], zoom: 1.65 }],
+  photoFrames: { 'custom-photo-1': { pos: [0.22, 0.74], zoom: 1.85, focus: null } },
+  photoOrder: ['custom-photo-1', 'sample-2'],
   background: { blob: new Blob([new Uint8Array([5, 6, 7])], { type: 'image/jpeg' }), name: 'background.jpg' },
   font: { buffer: new Uint8Array([8, 9, 10]).buffer, name: 'custom.woff2' },
   export: { format: 'webm', videoQuality: 'high', stillQuality: '92' },
@@ -38,6 +40,10 @@ test('portable project backup round-trips settings and binary assets', async () 
   assert.deepEqual([...new Uint8Array(await restored.background.blob.arrayBuffer())], [5, 6, 7]);
   assert.deepEqual([...new Uint8Array(restored.font.buffer)], [8, 9, 10]);
   assert.equal(restored.photos[0].blob.type, 'image/png');
+  assert.equal(restored.photos[0].id, 'custom-photo-1');
+  assert.equal(restored.photos[0].zoom, 1.65);
+  assert.deepEqual(restored.photoFrames, { 'custom-photo-1': { pos: [0.22, 0.74], zoom: 1.85, focus: null } });
+  assert.deepEqual(restored.photoOrder, ['custom-photo-1', 'sample-2']);
   assert.equal(restored.background.name, 'background.jpg');
 });
 

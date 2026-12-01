@@ -22,3 +22,16 @@ export function timelineProgress(time, duration) {
   if (end === 0) return 0;
   return (clampTimelineTime(time, end) / end) * 100;
 }
+
+
+export function clampTimelineZoom(value) {
+  const zoom = Number(value);
+  if (!Number.isFinite(zoom)) return 1;
+  return Math.round(Math.max(0.5, Math.min(2.5, zoom)) * 100) / 100;
+}
+
+export function snapTimelineTime(time, fps = 30) {
+  const frameRate = Number.isFinite(Number(fps)) ? Math.max(1, Math.min(120, Number(fps))) : 30;
+  const value = Number.isFinite(Number(time)) ? Math.max(0, Number(time)) : 0;
+  return Math.round(value * frameRate) / frameRate;
+}

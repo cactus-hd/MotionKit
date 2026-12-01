@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
-import { ImagePlus, Images, MoveHorizontal, Type } from 'lucide-react';
+import type { CSSProperties, DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { ImagePlus, Images, MoveHorizontal, Type, ZoomIn, ZoomOut, Magnet, Maximize2 } from 'lucide-react';
 import { CL, PRE, timelineEnd, positionInTimeline } from '../engine/renderer.js';
 import type { PhotoAsset, ToolTab } from '../types';
-import { timelineContentWidth, timelineProgress, timelineTimeFromClientX } from '../timeline-model.js';
+import { clampTimelineZoom, snapTimelineTime, timelineContentWidth, timelineProgress, timelineTimeFromClientX } from '../timeline-model.js';
 
 type TimelineStrings = {
   timeline: string;
@@ -31,6 +31,7 @@ interface Props {
   onSeek: (time: number) => void;
   onAddPhotos: () => void;
   onOpenTool: (tool: ToolTab) => void;
+  onReorderPhotos: (fromIndex: number, toIndex: number) => void;
 }
 
 const formatTime = (seconds: number) => {
@@ -42,7 +43,7 @@ const formatTime = (seconds: number) => {
 
 export function TimelineEditor({
   t, duration, endHold, currentTime, photos, text, weight, motionName, curve,
-  looping, setLooping, speed, setSpeed, playing, onSeek, onAddPhotos, onOpenTool,
+  looping, setLooping, speed, setSpeed, playing, onSeek, onAddPhotos, onOpenTool, onReorderPhotos,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [viewportWidth, setViewportWidth] = useState(0);
@@ -51,7 +52,11 @@ export function TimelineEditor({
   const scrubPointerRef = useRef<number | null>(null);
   const programmaticScrollRef = useRef(false);
   const autoScrollTimerRef = useRef<number | null>(null);
-  const scale = viewportWidth <= 620 ? 42 : viewportWidth <= 980 ? 48 : 56;
+  const dragPhotoIndexRef = useRef<number | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [snapToFrames, setSnapToFrames] = useState(true);
+  const baseScale = viewportWidth <= 620 ? 42 : viewportWidth <= 980 ? 48 : 56;
+  const scale = baseScale * zoom;
   const contentWidth = timelineContentWidth(duration, scale, 720, 64);
   const photoCount = Math.max(1, photos.length);
   const playTime = positionInTimeline(currentTime, photoCount, endHold);
@@ -103,7 +108,11 @@ export function TimelineEditor({
     }
   }, [playX, playing, userScrolling]);
 
-  const seek = (time: number) => onSeek(Math.max(0, Math.min(duration, time)));
+  const seek = (time: number) => {
+    const clamped = Math.max(0, Math.min(duration, time));
+    const aligned = snapToFrames ? snapTimelineTime(clamped, 30) : clamped;
+    onSeek(Math.max(0, Math.min(duration, aligned)));
+  };
   const seekFromClientX = (clientX: number) => {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -131,9 +140,15 @@ export function TimelineEditor({
     <section className="timeline-panel" aria-label={t.timeline}>
       <div className="timeline-topline">
         <strong>{t.timeline}</strong>
-        <div className="timeline-meta">
-          <span>{photos.length} images</span>
-          <bdi>{duration.toFixed(1)}s</bdi>
+        <div className="timeline-top-actions">
+          <div className="timeline-zoom-controls" aria-label="Timeline zoom">
+            <button type="button" onClick={() => setZoom(value => clampTimelineZoom(value - .25))} disabled={zoom <= .5} aria-label="Zoom timeline out"><ZoomOut size={14} /></button>
+            <span>{Math.round(zoom * 100)}%</span>
+            <button type="button" onClick={() => setZoom(value => clampTimelineZoom(value + .25))} disabled={zoom >= 2.5} aria-label="Zoom timeline in"><ZoomIn size={14} /></button>
+            <button type="button" onClick={() => setZoom(1)} title="Reset zoom" aria-label="Reset timeline zoom"><Maximize2 size={13} /></button>
+          </div>
+          <button type="button" className={`timeline-snap-toggle ${snapToFrames ? 'active' : ''}`} onClick={() => setSnapToFrames(value => !value)} aria-pressed={snapToFrames} title="Snap playhead to 30 fps frames"><Magnet size={13} />Snap</button>
+          <div className="timeline-meta"><span>{photos.length} images</span><bdi>{duration.toFixed(1)}s</bdi></div>
         </div>
       </div>
 
@@ -204,6 +219,22 @@ export function TimelineEditor({
                     onClick={() => choosePhoto(index)}
                     title={photo.name || `Image ${index + 1}`}
                     aria-label={`Go to image ${index + 1}`}
+                    draggable
+                    onDragStart={(event: ReactDragEvent<HTMLButtonElement>) => {
+                      dragPhotoIndexRef.current = index;
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('application/x-motion-kit-photo-index', String(index));
+                    }}
+                    onDragOver={(event: ReactDragEvent<HTMLButtonElement>) => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }}
+                    onDrop={(event: ReactDragEvent<HTMLButtonElement>) => {
+                      event.preventDefault();
+                      const rawIndex = event.dataTransfer.getData('application/x-motion-kit-photo-index');
+                      const parsedIndex = rawIndex.trim() === '' ? Number.NaN : Number(rawIndex);
+                      const from = dragPhotoIndexRef.current ?? parsedIndex;
+                      dragPhotoIndexRef.current = null;
+                      if (Number.isInteger(from) && from >= 0 && from < photos.length && from !== index) onReorderPhotos(from, index);
+                    }}
+                    onDragEnd={() => { dragPhotoIndexRef.current = null; }}
                   >
                     <img src={photo.src} alt="" draggable={false} />
                     <span className="timeline-photo-number">{String(index + 1).padStart(2, '0')}</span>

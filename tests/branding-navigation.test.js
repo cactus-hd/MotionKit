@@ -10,7 +10,8 @@ test('package and document metadata use Motion Kit branding', async () => {
   const html = await read('index.html');
   const locale = await read('src/i18n.ts');
   assert.equal(pkg.name, 'motion-kit');
-  assert.equal(pkg.version, '0.6.5');
+  assert.equal(pkg.version, '0.7.0');
+  assert.match(await read('src/components/HomePage.tsx'), /<code>0\.7\.0<\/code>/);
   assert.match(html, /<title>Motion Kit<\/title>/);
   assert.match(html, /href="\/logo\.png"/);
   assert.match(locale, /appName: 'Motion Kit'/);
@@ -53,4 +54,18 @@ test('Projects route reuses the Home project library without creating a fake pag
   assert.match(app, /'home' \| 'templates' \| 'projects' \| 'settings' \| 'editor'/);
   assert.match(app, /onNavigate: \(next: 'home' \| 'templates' \| 'projects' \| 'settings'\)/);
   assert.match(home, /id="recent-projects"/);
+});
+
+test('photo library thumbnails fill the tile and action buttons remain independently clickable', async () => {
+  const styles = await read('src/styles.css');
+  const editor = await read('src/components/EditorPage.tsx');
+  assert.match(editor, /className="photo-library-select"/);
+  assert.match(styles, /\.photo-library-item \.photo-library-select\s*\{[\s\S]*?inset:\s*0[\s\S]*?width:\s*100%[\s\S]*?height:\s*100%/);
+  assert.match(styles, /\.photo-library-item \.photo-library-actions button\s*\{[\s\S]*?position:\s*static/);
+});
+
+test('keyboard shortcuts preserve native button and link activation', async () => {
+  const editor = await read('src/components/EditorPage.tsx');
+  assert.match(editor, /isNativeAction = !!target\?\.closest\('button, a, \[role=\"button\"\], \[role=\"tab\"\], \[role=\"switch\"\]'\)/);
+  assert.match(editor, /if \(!modifier && isNativeAction\) return/);
 });

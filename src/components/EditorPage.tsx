@@ -5,11 +5,12 @@ import {
   AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpRight, Check, CircleHelp, Clock3, Download,
   Expand, FileImage, ImagePlus, Italic, Layers3, Pause, Play,
   RotateCcw, Share2, Settings2, Trash2, Type, Upload, Waves, PanelsTopLeft,
-  X, Zap,
+  X, Zap, Undo2, Redo2, Keyboard, Save, Grid3X3, MoveUp, MoveDown, Focus,
 } from 'lucide-react';
 import { ANIMATION_MODES, CURVE_OPTIONS, RATIO_OPTIONS } from '../data/presets';
+import { EXPORT_PROFILES, resolveExportProfile } from '../data/export-profiles.js';
 import { getSupportedFormats } from '../engine/exporter';
-import { clampEndHold, timelineDuration } from '../engine/renderer.js';
+import { CL, PRE, clampEndHold, stateAt, timelineDuration } from '../engine/renderer.js';
 import { extractWords } from '../engine/text-style.js';
 import { CanvasPreview } from './CanvasPreview';
 import { TimelineEditor } from './TimelineEditor';
@@ -27,12 +28,14 @@ interface Props {
   setSettings: (next: ProjectSettings | ((previous: ProjectSettings) => ProjectSettings)) => void;
   exportSettings: ExportSettings;
   setExportSettings: (next: ExportSettings | ((previous: ExportSettings) => ExportSettings)) => void;
-  defaultPhotos: PhotoAsset[];
+  activePhotos: PhotoAsset[];
   customPhotos: PhotoAsset[];
   useMine: boolean;
   setUseMine: (value: boolean) => void;
   onUploadPhotos: (files: File[]) => void;
   onRemovePhoto: (id: string) => void;
+  onUpdatePhotoFrame: (id: string, patch: { pos?: [number, number]; zoom?: number; focus?: [number, number] | null }) => void;
+  onReorderPhotos: (fromIndex: number, toIndex: number) => void;
   backgroundImage: HTMLImageElement | null;
   backgroundDark: boolean;
   grainImage: HTMLImageElement | null;
@@ -48,6 +51,11 @@ interface Props {
   onDone: () => void;
   onBackup: () => void;
   onReset: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onSave: () => void;
   currentTime: number;
   onTime: (time: number) => void;
   seekToken: number;
@@ -86,16 +94,18 @@ const ratioCss = (ratio: string) => {
 export function EditorPage(props: Props) {
   const {
     t, settings, setSettings, exportSettings, setExportSettings,
-    defaultPhotos, customPhotos, useMine, setUseMine, onUploadPhotos, onRemovePhoto,
+    activePhotos, customPhotos, useMine, setUseMine, onUploadPhotos, onRemovePhoto, onUpdatePhotoFrame, onReorderPhotos,
     backgroundImage, backgroundDark, grainImage, onUploadBackground, customFontName, onUploadFont,
     speed, setSpeed, looping, setLooping, projectName, setProjectName, onDone, onBackup,
     onReset, currentTime, onTime, seekToken, onSeek, playing, setPlaying, onExport,
-    onCancelExport, exportProgress, exporting, exportResult, saveStatus,
+    onCancelExport, exportProgress, exporting, exportResult, saveStatus, onUndo, onRedo, canUndo, canRedo, onSave,
   } = props;
   const [activeTool, setActiveTool] = useState<ToolTab>('motion');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [showGuides, setShowGuides] = useState(false);
   const [hexDraft, setHexDraft] = useState(settings.backgroundColor);
   const [textColorDraft, setTextColorDraft] = useState(settings.textColor === 'auto' ? '#f4f4f4' : settings.textColor);
   const [holdDraft, setHoldDraft] = useState(String(settings.endHold));
@@ -103,8 +113,10 @@ export function EditorPage(props: Props) {
   const textWords = useMemo(() => extractWords(settings.text), [settings.text]);
   const [wordColorTarget, setWordColorTarget] = useState('');
   const supported = useMemo(() => getSupportedFormats(), []);
-  const photos = useMine && customPhotos.length ? customPhotos : defaultPhotos;
+  const photos = activePhotos;
   const duration = timelineDuration(photos.length, settings.endHold);
+  const selectedPhotoIndex = photos.length ? Math.max(0, Math.min(photos.length - 1, stateAt(currentTime, photos.length).idx)) : 0;
+  const selectedPhoto = photos[selectedPhotoIndex];
   const exportUrl = useMemo(() => exportResult ? URL.createObjectURL(exportResult.blob) : '', [exportResult]);
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -123,20 +135,42 @@ export function EditorPage(props: Props) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && drawerOpen) {
-        setDrawerOpen(false);
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      const isEditing = !!target?.closest('input, textarea, select, [contenteditable="true"]');
+      const isNativeAction = !!target?.closest('button, a, [role="button"], [role="tab"], [role="switch"]');
+      const modifier = event.ctrlKey || event.metaKey;
+
+      if (event.key === 'Escape') {
+        if (shortcutsOpen) { setShortcutsOpen(false); return; }
+        if (drawerOpen) { setDrawerOpen(false); return; }
+      }
+      if (shortcutsOpen || isEditing) return;
+      if (!modifier && isNativeAction) return;
+
+      if (modifier && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) onRedo(); else onUndo();
         return;
       }
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      const isEditing = !!target?.closest('input, textarea, select, button, [contenteditable="true"]');
-      if (event.code === 'Space' && !isEditing && !event.repeat) {
+      if (modifier && event.key.toLowerCase() === 'y') { event.preventDefault(); onRedo(); return; }
+      if (modifier && event.key.toLowerCase() === 's') { event.preventDefault(); onSave(); return; }
+      if (modifier && event.key.toLowerCase() === 'e') { event.preventDefault(); openTool('export'); return; }
+      if (event.key === '?') { event.preventDefault(); setShortcutsOpen(true); return; }
+      if (event.code === 'Space' && !event.repeat) { event.preventDefault(); setPlaying(!playing); return; }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
-        setPlaying(!playing);
+        const step = event.shiftKey ? 0.1 : 1 / Math.max(1, 30);
+        const delta = event.key === 'ArrowRight' ? step : -step;
+        setPlaying(false);
+        onSeek(Math.max(0, Math.min(duration, currentTime + delta)));
+        return;
       }
+      if (event.key === 'Home') { event.preventDefault(); setPlaying(false); onSeek(0); return; }
+      if (event.key === 'End') { event.preventDefault(); setPlaying(false); onSeek(duration); }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerOpen, playing, setPlaying]);
+  }, [drawerOpen, shortcutsOpen, playing, setPlaying, onUndo, onRedo, onSave, onSeek, currentTime, duration]);
 
   const patchSettings = (patch: Partial<ProjectSettings>) => setSettings(previous => ({ ...previous, ...patch }));
   const patchMotion = (patch: Partial<MotionSettings>) => setSettings(previous => ({ ...previous, motion: { ...previous.motion, ...patch } }));
@@ -164,6 +198,10 @@ export function EditorPage(props: Props) {
           <small>{saveStatus || t.projectSaved}</small>
         </div>
         <div className="editor-top-actions">
+          <button className="editor-history-button" type="button" disabled={!canUndo} onClick={onUndo} title="Undo · Ctrl/Cmd+Z" aria-label="Undo"><Undo2 size={17} /></button>
+          <button className="editor-history-button" type="button" disabled={!canRedo} onClick={onRedo} title="Redo · Ctrl/Cmd+Shift+Z" aria-label="Redo"><Redo2 size={17} /></button>
+          <button className="editor-history-button" type="button" onClick={onSave} title="Save · Ctrl/Cmd+S" aria-label="Save project"><Save size={17} /></button>
+          <button className="editor-history-button editor-shortcuts-button" type="button" onClick={() => setShortcutsOpen(true)} title="Keyboard shortcuts · ?" aria-label="Keyboard shortcuts"><Keyboard size={17} /></button>
           <button className="editor-done" onClick={onDone} title={t.done} aria-label={t.done}><Check size={20} /></button>
         </div>
       </header>
@@ -175,10 +213,11 @@ export function EditorPage(props: Props) {
               <CanvasPreview
                 settings={settings} photos={photos} backgroundImage={backgroundImage} backgroundDark={backgroundDark}
                 grainImage={grainImage} time={currentTime} seekToken={seekToken} playing={playing}
-                speed={speed} looping={looping} endHold={settings.endHold} onTime={onTime} onPlaybackEnd={() => setPlaying(false)}
+                speed={speed} looping={looping} endHold={settings.endHold} showGuides={showGuides} onTime={onTime} onPlaybackEnd={() => setPlaying(false)}
               />
             </div>
             <div className="preview-controls">
+              <button className={`preview-control-icon ${showGuides ? 'is-active' : ''}`} onClick={() => setShowGuides(value => !value)} title="Toggle safe-area guides" aria-label="Toggle safe-area guides" aria-pressed={showGuides}><Grid3X3 size={19} /></button>
               <button className="preview-control-icon" onClick={() => openTool('canvas')} title={t.canvas} aria-label={t.canvas}><Settings2 size={21} /></button>
               <div className="preview-time"><strong>{formatClock(currentTime)}</strong><span>/</span>{formatClock(duration)}</div>
               <button className="preview-play" onClick={() => setPlaying(!playing)} aria-label={playing ? t.pause : t.play}>{playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</button>
@@ -190,7 +229,7 @@ export function EditorPage(props: Props) {
             t={t} duration={duration} endHold={settings.endHold} currentTime={currentTime} photos={photos}
             text={settings.text} weight={settings.weight} motionName={t.motionNames[settings.animation]} curve={settings.motion.curve}
             looping={looping} setLooping={setLooping} speed={speed} setSpeed={setSpeed} playing={playing}
-            onSeek={handleSeek} onAddPhotos={() => openTool('photos')} onOpenTool={openTool}
+            onSeek={handleSeek} onAddPhotos={() => openTool('photos')} onOpenTool={openTool} onReorderPhotos={onReorderPhotos}
           />
 
           <nav className="editor-tool-dock" aria-label={t.tools}>
@@ -348,12 +387,25 @@ export function EditorPage(props: Props) {
                 <Field label={t.photoSource}><div className="segmented-control"><button className={!useMine ? 'active' : ''} onClick={() => setUseMine(false)}>{t.samplePhotos}</button><button className={useMine ? 'active' : ''} onClick={() => setUseMine(true)}>{t.yourPhotos}</button></div></Field>
                 {useMine && <label className="upload-card"><Upload size={19} /><strong>{t.addPhotos}</strong><small>JPG, PNG, WEBP</small><input type="file" accept="image/*" multiple onChange={event => { if (event.target.files) onUploadPhotos(Array.from(event.target.files)); event.currentTarget.value = ''; }} /></label>}
                 <div className="photo-library-grid">
-                  {(useMine ? customPhotos : defaultPhotos).map((photo, index) => <div className="photo-library-item" key={photo.id}>
-                    <img src={photo.src} alt={photo.name} />
-                    <span>{String(index + 1).padStart(2, '0')}</span>
-                    {useMine && <button onClick={() => onRemovePhoto(photo.id)} aria-label={t.removePhoto}><Trash2 size={14} /></button>}
+                  {photos.map((photo, index) => <div className={`photo-library-item ${index === selectedPhotoIndex ? 'is-selected' : ''}`} key={photo.id}>
+                    <button type="button" className="photo-library-select" onClick={() => { setPlaying(false); onSeek(PRE + index * CL + Math.min(1.15, CL * .35)); }} aria-label={`Select image ${index + 1}`}>
+                      <img src={photo.src} alt={photo.name} />
+                      <span>{String(index + 1).padStart(2, '0')}</span>
+                    </button>
+                    <div className="photo-library-actions">
+                      <button type="button" disabled={index === 0} onClick={() => onReorderPhotos(index, index - 1)} aria-label={`Move image ${index + 1} earlier`} title="Move earlier"><MoveUp size={13} /></button>
+                      <button type="button" disabled={index === photos.length - 1} onClick={() => onReorderPhotos(index, index + 1)} aria-label={`Move image ${index + 1} later`} title="Move later"><MoveDown size={13} /></button>
+                      {useMine && <button type="button" onClick={() => onRemovePhoto(photo.id)} aria-label={t.removePhoto} title={t.removePhoto}><Trash2 size={13} /></button>}
+                    </div>
                   </div>)}
                 </div>
+                {selectedPhoto && <div className="photo-framing-panel">
+                  <div className="photo-framing-heading"><Focus size={15} /><strong>Image framing · {selectedPhoto.name}</strong><button type="button" onClick={() => onUpdatePhotoFrame(selectedPhoto.id, { pos: [0.5, 0.5], zoom: 1, focus: null })}>Reset</button></div>
+                  <RangeField label="Horizontal position" value={Math.round(selectedPhoto.pos[0] * 100)} min={0} max={100} suffix="%" onChange={value => onUpdatePhotoFrame(selectedPhoto.id, { pos: [value / 100, selectedPhoto.pos[1]], focus: null })} />
+                  <RangeField label="Vertical position" value={Math.round(selectedPhoto.pos[1] * 100)} min={0} max={100} suffix="%" onChange={value => onUpdatePhotoFrame(selectedPhoto.id, { pos: [selectedPhoto.pos[0], value / 100], focus: null })} />
+                  <RangeField label="Zoom" value={Math.round((selectedPhoto.zoom || 1) * 100)} min={100} max={300} step={5} suffix="%" onChange={value => onUpdatePhotoFrame(selectedPhoto.id, { zoom: value / 100, focus: null })} />
+                  <p className="field-help">Frame adjustments are saved per image and included in project backups.</p>
+                </div>}
                 {useMine && !customPhotos.length && <div className="empty-tool-note">{t.noCustomPhotos}</div>}
               </>}
 
@@ -397,6 +449,11 @@ export function EditorPage(props: Props) {
               </>}
 
               {activeTool === 'export' && <>
+                <Field label="Quick export profiles">
+                  <div className="export-profile-grid">
+                    {EXPORT_PROFILES.map(profile => <button key={profile.id} type="button" className={`export-profile ${settings.ratio === profile.ratio && exportSettings.size === profile.size && exportSettings.fps === profile.fps ? 'active' : ''}`} onClick={() => { const resolved = resolveExportProfile(profile.id, exportSettings); if (!resolved) return; patchSettings({ ratio: resolved.ratio }); patchExport(resolved.exportSettings); }}><strong>{profile.label}</strong><span>{profile.description}</span></button>)}
+                  </div>
+                </Field>
                 <Field label={t.exportFormat}><select className="field-input" value={exportSettings.format} onChange={event => patchExport({ format: event.target.value as ExportFormat })}>
                   {(['gif', 'webm', 'mp4', 'png', 'jpeg', 'webp'] as ExportFormat[]).map(format => <option key={format} value={format} disabled={!supported[format]}>{t[format]}{supported[format] ? '' : ` · ${t.unsupported}`}</option>)}
                 </select></Field>
@@ -420,6 +477,19 @@ export function EditorPage(props: Props) {
         </AnimatePresence>
       </main>
       <AnimatePresence>{drawerOpen && <motion.button className="inspector-backdrop" aria-label="Close tools" onClick={closeTool} initial={{ opacity: 0 }} animate={{ opacity: .35 }} exit={{ opacity: 0 }} />}</AnimatePresence>
+      <AnimatePresence>
+        {shortcutsOpen && <motion.div className="shortcuts-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={event => { if (event.target === event.currentTarget) setShortcutsOpen(false); }}>
+          <motion.section className="shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" initial={{ opacity: 0, y: 12, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: .98 }}>
+            <div className="shortcuts-dialog-header"><div><span>WORKFLOW</span><h2 id="shortcuts-title">Keyboard shortcuts</h2></div><button type="button" onClick={() => setShortcutsOpen(false)} aria-label="Close shortcuts"><X size={18} /></button></div>
+            <div className="shortcut-list">
+              {[
+                ['Space', 'Play / Pause'], ['← / →', 'Move one frame'], ['Shift + ← / →', 'Move 0.1 second'], ['Home / End', 'Go to start / end'], ['Ctrl / Cmd + Z', 'Undo'], ['Ctrl / Cmd + Shift + Z', 'Redo'], ['Ctrl / Cmd + S', 'Save project'], ['Ctrl / Cmd + E', 'Open Export'], ['?', 'Show shortcuts'], ['Esc', 'Close current panel'],
+              ].map(([keys, label]) => <div className="shortcut-row" key={keys}><span>{label}</span><kbd>{keys}</kbd></div>)}
+            </div>
+            <button className="button button-dark full-width" type="button" onClick={() => setShortcutsOpen(false)}>Done</button>
+          </motion.section>
+        </motion.div>}
+      </AnimatePresence>
       <MotionCompare
         open={compareOpen}
         settings={settings}

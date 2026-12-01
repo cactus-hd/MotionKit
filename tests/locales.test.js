@@ -33,3 +33,12 @@ test('Vazirmatn remains available and the renderer retains Arabic-script shaping
   assert.match(rendererSource, /const isRTL =/);
   assert.match(rendererSource, /ctx\.direction = sp\.rtl \? 'rtl' : 'ltr'/);
 });
+
+test('all editor tool tabs have a non-empty English label', () => {
+  assert.match(source, /text: 'Typography'/);
+  assert.match(source, /motion: 'Motion'/);
+  assert.match(source, /photos: 'Photos'/);
+  assert.match(source, /canvas: 'Canvas'/);
+  assert.match(source, /timing: 'Timing'/);
+  assert.match(source, /exportStudio: 'Export'/);
+});

@@ -1,3 +1,14 @@
+## 0.7.0 — Production workflow and composition tools
+
+- Added bounded Undo/Redo history for project composition, per-image crop framing and photo order; continuous controls coalesce into clean history steps.
+- Added keyboard shortcuts for playback, frame stepping, Home/End seeking, Save, Export and history navigation.
+- Added timeline zoom controls (50–250%), 30 fps frame snapping and drag-to-reorder photo clips.
+- Added per-image horizontal/vertical framing and 100–300% zoom, saved in projects and portable `.wcap` backups.
+- Added thirds and safe-area guides to the Canvas preview.
+- Added Reels/TikTok, portrait feed, square and landscape quick-export profiles.
+- Serialized IndexedDB autosaves to avoid stale writes racing and stopped refreshing the whole project library after every autosave.
+- Improved crop fallback normalization and ensured keyboard shortcuts do not steal Space/arrow behavior from native controls.
+
 ## 0.6.5 — Typography customization and text placement
 
 - Added automatic or custom HEX text colour, plus per-word colour overrides that follow complete words across the capsule split.

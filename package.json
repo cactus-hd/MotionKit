@@ -1,7 +1,7 @@
 {
   "name": "motion-kit",
   "private": true,
-  "version": "0.6.5",
+  "version": "0.7.0",
   "type": "module",
   "description": "An independent React and TypeScript motion studio for typographic photo-reveal animations.",
   "engines": {

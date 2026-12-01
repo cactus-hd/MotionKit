@@ -45,6 +45,6 @@ test('legacy saved projects are normalized before committing settings into React
   const app = await read('src/App.tsx');
   const normalize = app.indexOf('savedSettings.backgroundColor = normalizeHexColor');
   const hold = app.indexOf('savedSettings.endHold = clampEndHold', normalize);
-  const apply = app.indexOf('setSettings(savedSettings)', hold);
+  const apply = app.indexOf('resetEditorDocument(createEditorDocument(savedSettings', hold);
   assert.ok(normalize >= 0 && hold > normalize && apply > hold);
 });

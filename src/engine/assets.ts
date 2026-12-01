@@ -34,11 +34,11 @@ export async function loadDefaultPhotos(): Promise<PhotoAsset[]> {
   return assets;
 }
 
-export async function loadBlobPhoto(blob: Blob, name: string, position: [number, number] = [0.5, 0.5], focus: [number, number] | null = null): Promise<PhotoAsset> {
+export async function loadBlobPhoto(blob: Blob, name: string, position: [number, number] = [0.5, 0.5], focus: [number, number] | null = null, zoom = 1, id?: string): Promise<PhotoAsset> {
   const src = URL.createObjectURL(blob);
   try {
     const img = await loadImage(src);
-    return { id: crypto.randomUUID(), img, src, name, blob, pos: position, focus, isDefault: false };
+    return { id: id || crypto.randomUUID(), img, src, name, blob, pos: position, focus, zoom: Number.isFinite(zoom) ? Math.max(1, Math.min(3, zoom)) : 1, isDefault: false };
   } catch (error) {
     URL.revokeObjectURL(src);
     throw error;

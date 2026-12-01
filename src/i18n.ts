@@ -12,7 +12,7 @@ const en = {
   loadingProjects: 'Loading projects…', localStorageTitle: 'Your projects stay on this device',
   localStorageBody: 'Projects and uploaded assets are stored locally in this browser. Export a project file to move it to another device.',
   back: 'Back', done: 'Done', export: 'Export', shareProject: 'Export project file', play: 'Play', pause: 'Pause', replay: 'Replay', loop: 'Loop', once: 'Play once',
-  timeline: 'Timeline', photoTrack: 'Photo sequence', motionTrack: 'Motion', tools: 'Tools', text: 'Typography', motion: 'Motion', photos: 'Photos', canvas: 'Canvas', exportStudio: 'Export',
+  timeline: 'Timeline', photoTrack: 'Photo sequence', motionTrack: 'Motion', tools: 'Tools', text: 'Typography', motion: 'Motion', photos: 'Photos', canvas: 'Canvas', timing: 'Timing', exportStudio: 'Export',
   textLabel: 'Word or phrase', textPlaceholder: 'Type something…', splitAt: 'Reveal position', automatic: 'Auto', weight: 'Font weight', kashida: 'Letter joining',
   animationStyle: 'Animation style', motionCurve: 'Motion curve', energy: 'Energy', detail: 'Detail', angle: 'Angle',
   native: 'Native', smooth: 'Smooth', easeOut: 'Ease out', easeInOut: 'Ease in-out', snap: 'Snap', spring: 'Spring',
