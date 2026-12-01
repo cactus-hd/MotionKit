@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowDownToLine, ArrowUpRight, Check, CircleHelp, Clock3, Download,
-  Expand, FileImage, ImagePlus, Layers3, Pause, Play,
+  AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpRight, Check, CircleHelp, Clock3, Download,
+  Expand, FileImage, ImagePlus, Italic, Layers3, Pause, Play,
   RotateCcw, Share2, Settings2, Trash2, Type, Upload, Waves, PanelsTopLeft,
   X, Zap,
 } from 'lucide-react';
 import { ANIMATION_MODES, CURVE_OPTIONS, RATIO_OPTIONS } from '../data/presets';
 import { getSupportedFormats } from '../engine/exporter';
 import { clampEndHold, timelineDuration } from '../engine/renderer.js';
+import { extractWords } from '../engine/text-style.js';
 import { CanvasPreview } from './CanvasPreview';
 import { TimelineEditor } from './TimelineEditor';
 import { MotionCompare } from './MotionCompare';
@@ -66,6 +67,7 @@ const toolItems: Array<{ id: ToolTab; icon: typeof Type }> = [
   { id: 'canvas', icon: Layers3 }, { id: 'timing', icon: Clock3 }, { id: 'export', icon: Download },
 ];
 const weightOptions = [300, 400, 500, 700, 900];
+const isHexColor = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 const sizeOptions = [480, 720, 1080, 1440, 2160];
 const fpsOptions = [25, 30, 50];
 const backgroundLabelKey: Record<BackgroundMode, keyof LocaleStrings> = {
@@ -95,7 +97,11 @@ export function EditorPage(props: Props) {
   const [renaming, setRenaming] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [hexDraft, setHexDraft] = useState(settings.backgroundColor);
+  const [textColorDraft, setTextColorDraft] = useState(settings.textColor === 'auto' ? '#f4f4f4' : settings.textColor);
   const [holdDraft, setHoldDraft] = useState(String(settings.endHold));
+  const [wordColorDraft, setWordColorDraft] = useState('#78e2a6');
+  const textWords = useMemo(() => extractWords(settings.text), [settings.text]);
+  const [wordColorTarget, setWordColorTarget] = useState('');
   const supported = useMemo(() => getSupportedFormats(), []);
   const photos = useMine && customPhotos.length ? customPhotos : defaultPhotos;
   const duration = timelineDuration(photos.length, settings.endHold);
@@ -105,7 +111,15 @@ export function EditorPage(props: Props) {
   useEffect(() => () => { if (exportUrl) URL.revokeObjectURL(exportUrl); }, [exportUrl]);
 
   useEffect(() => { setHexDraft(settings.backgroundColor); }, [settings.backgroundColor]);
+  useEffect(() => { if (settings.textColor !== 'auto') setTextColorDraft(settings.textColor); }, [settings.textColor]);
   useEffect(() => { setHoldDraft(String(settings.endHold)); }, [settings.endHold]);
+  useEffect(() => {
+    if (!textWords.includes(wordColorTarget)) setWordColorTarget(textWords[0] || '');
+  }, [textWords, wordColorTarget]);
+  useEffect(() => {
+    const saved = settings.wordColors[wordColorTarget];
+    if (saved) setWordColorDraft(saved);
+  }, [settings.wordColors, wordColorTarget]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -195,14 +209,71 @@ export function EditorPage(props: Props) {
             </div>
             <div className="inspector-content">
               {activeTool === 'text' && <>
-                <Field label={t.textLabel}><input className="field-input field-text" value={settings.text} maxLength={24} dir="auto" placeholder={t.textPlaceholder} onChange={event => patchSettings({ text: event.target.value.toUpperCase(), splitAt: 'auto' })} /></Field>
+                <Field label={t.textLabel}><input className="field-input field-text" value={settings.text} maxLength={48} dir="auto" placeholder={t.textPlaceholder} onChange={event => patchSettings({ text: event.target.value.toUpperCase(), splitAt: 'auto' })} /></Field>
                 <Field label={t.splitAt}><select className="field-input" value={settings.splitAt} onChange={event => patchSettings({ splitAt: event.target.value })}>
                   <option value="auto">{t.automatic}</option>
                   {makeSplitOptions(settings.text).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select></Field>
                 <Field label={t.weight}><select className="field-input" value={settings.weight} onChange={event => patchSettings({ weight: Number(event.target.value) })}>{weightOptions.map(weight => <option key={weight} value={weight}>{weight}</option>)}</select></Field>
+
+                <Field label="Text color">
+                  <div className="text-style-segmented">
+                    <button type="button" className={settings.textColor === 'auto' ? 'active' : ''} onClick={() => patchSettings({ textColor: 'auto' })}>Auto contrast</button>
+                    <button type="button" className={settings.textColor !== 'auto' ? 'active' : ''} onClick={() => patchSettings({ textColor: isHexColor(textColorDraft) ? textColorDraft.toLowerCase() : '#f4f4f4' })}>Custom</button>
+                  </div>
+                  {settings.textColor !== 'auto' && <div className="text-color-control">
+                    <input type="color" value={settings.textColor} onChange={event => { const value = event.target.value.toLowerCase(); setTextColorDraft(value); patchSettings({ textColor: value }); }} aria-label="Text color picker" />
+                    <input className="text-color-hex" type="text" value={textColorDraft} maxLength={7} spellCheck={false} aria-label="Text color HEX" onChange={event => setTextColorDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && isHexColor(textColorDraft)) patchSettings({ textColor: textColorDraft.toLowerCase() }); }} />
+                    <button type="button" disabled={!isHexColor(textColorDraft)} onClick={() => patchSettings({ textColor: textColorDraft.toLowerCase() })}>Apply</button>
+                    <button type="button" onClick={() => patchSettings({ textColor: 'auto' })}>Auto</button>
+                  </div>}
+                </Field>
+
+                <Field label="Color a specific word">
+                  <div className="word-color-editor">
+                    <select className="field-input" value={wordColorTarget} disabled={!textWords.length} onChange={event => { setWordColorTarget(event.target.value); setWordColorDraft(settings.wordColors[event.target.value] || '#78e2a6'); }} aria-label="Choose a word to color">
+                      {textWords.length ? textWords.map(word => <option value={word} key={word}>{word}</option>) : <option value="">Type a word first</option>}
+                    </select>
+                    <div className="text-color-control word-color-control">
+                      <input type="color" value={isHexColor(wordColorDraft) ? wordColorDraft : '#78e2a6'} disabled={!wordColorTarget} onChange={event => setWordColorDraft(event.target.value.toLowerCase())} aria-label="Word color picker" />
+                      <input className="text-color-hex" type="text" value={wordColorDraft} maxLength={7} spellCheck={false} disabled={!wordColorTarget} aria-label="Word color HEX" onChange={event => setWordColorDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && wordColorTarget && isHexColor(wordColorDraft)) patchSettings({ wordColors: { ...settings.wordColors, [wordColorTarget]: wordColorDraft.toLowerCase() } }); }} />
+                      <button type="button" disabled={!wordColorTarget || !isHexColor(wordColorDraft)} onClick={() => patchSettings({ wordColors: { ...settings.wordColors, [wordColorTarget]: wordColorDraft.toLowerCase() } })}>Apply</button>
+                    </div>
+                    {Object.entries(settings.wordColors).length > 0 && <div className="word-color-chips">
+                      {Object.entries(settings.wordColors).map(([word, color]) => <span className="word-color-chip" key={word}>
+                        <button type="button" onClick={() => { setWordColorTarget(word); setWordColorDraft(color); }}><i style={{ background: color }} />{word}</button>
+                        <button type="button" aria-label={`Remove ${word} color`} onClick={() => { const next = { ...settings.wordColors }; delete next[word]; patchSettings({ wordColors: next }); }}>×</button>
+                      </span>)}
+                    </div>}
+                    <p className="field-help">Choose a complete word from your text. Its color stays independent from the rest of the phrase.</p>
+                  </div>
+                </Field>
+
+                <Field label="Text style">
+                  <button type="button" className={`text-italic-toggle ${settings.italic ? 'active' : ''}`} aria-pressed={settings.italic} onClick={() => patchSettings({ italic: !settings.italic })}><Italic size={16} /><span>Italic</span></button>
+                </Field>
+                <Field label="Text effect">
+                  <select className="field-input" value={settings.textEffect} onChange={event => patchSettings({ textEffect: event.target.value as ProjectSettings['textEffect'] })}>
+                    <option value="none">None</option><option value="blur">Soft blur</option><option value="glow">Glow</option><option value="shadow">Drop shadow</option><option value="outline">Outline</option>
+                  </select>
+                  {settings.textEffect !== 'none' && <RangeField label="Effect strength" value={settings.textEffectAmount} min={1} max={10} onChange={value => patchSettings({ textEffectAmount: value })} />}
+                </Field>
+
+                <Field label="Position · Horizontal">
+                  <div className="text-align-controls" role="group" aria-label="Horizontal text alignment">
+                    <button type="button" className={settings.textAlignX === 'left' ? 'active' : ''} aria-pressed={settings.textAlignX === 'left'} onClick={() => patchSettings({ textAlignX: 'left' })}><AlignLeft size={16} /><span>Left</span></button>
+                    <button type="button" className={settings.textAlignX === 'center' ? 'active' : ''} aria-pressed={settings.textAlignX === 'center'} onClick={() => patchSettings({ textAlignX: 'center' })}><AlignCenter size={16} /><span>Center</span></button>
+                    <button type="button" className={settings.textAlignX === 'right' ? 'active' : ''} aria-pressed={settings.textAlignX === 'right'} onClick={() => patchSettings({ textAlignX: 'right' })}><AlignRight size={16} /><span>Right</span></button>
+                  </div>
+                </Field>
+                <Field label="Position · Vertical">
+                  <div className="text-align-controls text-align-vertical" role="group" aria-label="Vertical text alignment">
+                    {(['top', 'center', 'bottom'] as const).map(value => <button type="button" key={value} className={settings.textAlignY === value ? 'active' : ''} aria-pressed={settings.textAlignY === value} onClick={() => patchSettings({ textAlignY: value })}><span>{value[0].toUpperCase() + value.slice(1)}</span></button>)}
+                  </div>
+                </Field>
+
                 {isRTLText(settings.text) && <Field label={t.kashida}><select className="field-input" value={settings.kashida} onChange={event => patchSettings({ kashida: Number(event.target.value) })}>{[1, 2, 3, 4].map(value => <option key={value} value={value}>{value}</option>)}</select></Field>}
-                <div className="inspector-note"><Type size={15} /><span>A compact word leaves more room for the reveal to read clearly.</span></div>
+                <div className="inspector-note"><Type size={15} /><span>Color, effects and alignment are applied to the live preview and every export format.</span></div>
               </>}
 
               {activeTool === 'motion' && <>

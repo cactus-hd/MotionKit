@@ -7,6 +7,7 @@ import { EditorPage } from './components/EditorPage';
 import { DEFAULT_EXPORT, DEFAULT_SETTINGS, RECIPES } from './data/presets';
 import { loadBlobPhoto, loadDefaultPhotos, loadImage, imageLooksDark, revokePhotoAssets } from './engine/assets';
 import { clampEndHold, drawFrame, normalizeHexColor, PRE } from './engine/renderer.js';
+import { normalizeTextCustomization } from './engine/text-style.js';
 import { downloadExport, renderExport } from './engine/exporter';
 import { ProjectStore, createProjectId } from './project-store.js';
 import { createProjectBackupBlob, readProjectBackupFile } from './project-backup.js';
@@ -173,7 +174,7 @@ function App() {
         background: backgroundBlob ? { blob: backgroundBlob, name: backgroundName } : null,
         font: customFontBuffer ? { buffer: customFontBuffer, name: customFontName } : null,
         thumbnail: createThumbnail(settings, activePhotos, backgroundImage, backgroundDark, grainImage),
-        updatedAt: Date.now(), version: 6,
+        updatedAt: Date.now(), version: 7,
       };
       await ProjectStore.put(record);
       setSaveStatus(t.projectSaved);
@@ -229,6 +230,7 @@ function App() {
       clearCustomAssets();
       // Legacy project text and uploaded fonts are preserved; the studio UI is English-only.
       const savedSettings = { ...DEFAULT_SETTINGS, ...(record.settings || {}), motion: { ...DEFAULT_SETTINGS.motion, ...(record.settings?.motion || {}) } } as ProjectSettings;
+      Object.assign(savedSettings, normalizeTextCustomization(savedSettings));
       if (!isAnimation(savedSettings.animation)) savedSettings.animation = 'capsule';
       savedSettings.family = DEFAULT_SETTINGS.family;
       if (record.font?.buffer) {
@@ -315,7 +317,7 @@ function App() {
     try {
       const imported = await readProjectBackupFile(file, { newId: safeId(), importSuffix: 'imported', fallbackTitle: t.untitled }) as ProjectRecord;
       imported.language = 'en';
-      imported.version = 6;
+      imported.version = 7;
       await ProjectStore.put(imported);
       await refreshProjects();
       await openProject(imported.id);
@@ -336,7 +338,7 @@ function App() {
   const duplicateProject = async (id: string) => {
     const current = await ProjectStore.get(id) as ProjectRecord | undefined;
     if (!current) return;
-    const duplicate = { ...current, id: safeId(), title: `${current.title || t.untitled} copy`, manualTitle: true, updatedAt: Date.now(), version: 6 };
+    const duplicate = { ...current, id: safeId(), title: `${current.title || t.untitled} copy`, manualTitle: true, updatedAt: Date.now(), version: 7 };
     await ProjectStore.put(duplicate); await refreshProjects();
   };
 

@@ -1,4 +1,4 @@
-# Motion Kit · 0.6.0
+# Motion Kit · 0.6.5
 
 A standalone, local-first motion studio for building typographic photo-reveal animations. The interface is built with React and TypeScript; the frame renderer remains a deterministic Canvas 2D engine so preview and exports share the same composition and timing.
 
@@ -6,6 +6,7 @@ A standalone, local-first motion studio for building typographic photo-reveal an
 
 - 12 reveal modes with synchronized text compression, image aperture and word separation.
 - Per-project motion curve, energy, detail, angle, typography, canvas ratio and background controls, including custom HEX canvas colours.
+- Typography customization: automatic or custom text colour, per-word colour overrides, italic, blur/glow/shadow/outline effects, and horizontal / vertical placement.
 - Live Canvas preview, touch-first timeline, and Motion Compare with four simultaneous style previews.
 - Editable final-reveal hold from 0–60 seconds, playback-rate control, loop / play-once behavior, and a dedicated timing inspector.
 - Motion Library with six editable starting recipes.
@@ -44,7 +45,7 @@ npm run preview
 npm test
 ```
 
-The dependency-free Node tests cover renderer registration, synchronized reveal choreography, timeline interactions and duration, custom background colours, English-only locale scope, and portable project backup round-trips.
+The dependency-free Node tests cover renderer registration, synchronized reveal choreography, timeline interactions and duration, custom background colours, text styling and word-level colour overrides, English-only locale scope, and portable project backup round-trips.
 
 ## Architecture
 
@@ -57,6 +58,7 @@ src/
     TimelineEditor.tsx     synchronized, touch-first image timeline
     CanvasPreview.tsx      live preview driven by the shared renderer
   engine/
+    text-style.js           word-level color runs, text effects and alignment helpers
     renderer.js            deterministic Canvas 2D composition and timeline
     exporter.ts            GIF, MediaRecorder video and still-image exports
     assets.ts              bundled and uploaded image/font asset loading

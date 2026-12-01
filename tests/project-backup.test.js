@@ -4,7 +4,7 @@ import { createProjectBackupBlob, readProjectBackupFile } from '../src/project-b
 
 const sampleProject = () => ({
   id: 'old-id', title: 'Studio test', language: 'fa', manualTitle: true,
-  settings: { text: 'آزمایش', animation: 'ripple', bg: 'color', backgroundColor: '#1c2a3b', endHold: 8.5, motion: { curve: 'spring', energy: 72, detail: 41, angle: 14 } },
+  settings: { text: 'آزمایش', animation: 'ripple', bg: 'color', backgroundColor: '#1c2a3b', endHold: 8.5, textColor: '#f5f5f5', wordColors: { IT: '#00ff88' }, italic: true, textEffect: 'glow', textEffectAmount: 7, textAlignX: 'right', textAlignY: 'top', motion: { curve: 'spring', energy: 72, detail: 41, angle: 14 } },
   photos: [{ blob: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }), pos: [0.3, 0.7], focus: [0.4, 0.5] }],
   background: { blob: new Blob([new Uint8Array([5, 6, 7])], { type: 'image/jpeg' }), name: 'background.jpg' },
   font: { buffer: new Uint8Array([8, 9, 10]).buffer, name: 'custom.woff2' },
@@ -26,6 +26,13 @@ test('portable project backup round-trips settings and binary assets', async () 
   assert.equal(restored.settings.text, 'آزمایش');
   assert.equal(restored.settings.backgroundColor, '#1c2a3b');
   assert.equal(restored.settings.endHold, 8.5);
+  assert.equal(restored.settings.textColor, '#f5f5f5');
+  assert.deepEqual(restored.settings.wordColors, { IT: '#00ff88' });
+  assert.equal(restored.settings.italic, true);
+  assert.equal(restored.settings.textEffect, 'glow');
+  assert.equal(restored.settings.textEffectAmount, 7);
+  assert.equal(restored.settings.textAlignX, 'right');
+  assert.equal(restored.settings.textAlignY, 'top');
   assert.equal(restored.export.videoQuality, 'high');
   assert.deepEqual([...new Uint8Array(await restored.photos[0].blob.arrayBuffer())], [1, 2, 3, 4]);
   assert.deepEqual([...new Uint8Array(await restored.background.blob.arrayBuffer())], [5, 6, 7]);

@@ -21,6 +21,8 @@ export const QUICK_MODES: AnimationKind[] = ['capsule', 'portal', 'wave', 'shutt
 
 export const DEFAULT_SETTINGS: ProjectSettings = {
   text: 'MOTION', splitAt: 'auto', weight: 900, kashida: 2, ratio: '1:1',
+  textColor: 'auto', wordColors: {}, italic: false, textEffect: 'none', textEffectAmount: 4,
+  textAlignX: 'center', textAlignY: 'center',
   bg: 'grain', backgroundColor: '#252b35', endHold: 3, animation: 'capsule', family: '"Ravi", "Vazirmatn", sans-serif',
   motion: { curve: 'native', energy: 55, detail: 45, angle: 18 },
 };

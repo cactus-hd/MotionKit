@@ -5,10 +5,16 @@ export type AnimationKind = 'capsule' | 'portal' | 'wave' | 'shutter' | 'iris' |
 export type CurveKind = 'native' | 'smooth' | 'easeOut' | 'easeInOut' | 'snap' | 'spring';
 export type ExportFormat = 'gif' | 'webm' | 'mp4' | 'png' | 'jpeg' | 'webp';
 export type ToolTab = 'text' | 'motion' | 'photos' | 'canvas' | 'timing' | 'export';
+export type TextEffect = 'none' | 'blur' | 'glow' | 'shadow' | 'outline';
+export type TextHorizontalAlign = 'left' | 'center' | 'right';
+export type TextVerticalAlign = 'top' | 'center' | 'bottom';
 
 export interface MotionSettings { curve: CurveKind; energy: number; detail: number; angle: number; }
 export interface ProjectSettings {
   text: string; splitAt: string; weight: number; kashida: number; ratio: Ratio;
+  textColor: 'auto' | string; wordColors: Record<string, string>; italic: boolean;
+  textEffect: TextEffect; textEffectAmount: number;
+  textAlignX: TextHorizontalAlign; textAlignY: TextVerticalAlign;
   bg: BackgroundMode; backgroundColor: string; endHold: number; animation: AnimationKind; family: string; motion: MotionSettings;
 }
 export interface ExportProgress { progress: number; phase: 'rendering' | 'encoding' | 'finalizing'; }

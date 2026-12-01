@@ -1,3 +1,4 @@
+import { alignedCenterY, alignedStartX, buildStyledTextRuns, buildStyledTextRunsForRange, isDarkTextPaint, normalizeTextCustomization, textEffectPixels } from './text-style.js';
 /*
  * Motion Kit rendering core. The maths and drawing sequence below are
  * ported from the original canvas implementation so the new React shell keeps
@@ -256,28 +257,29 @@ export function drawFrame(ctx, W, H, t, options, override = null) {
 
   const sp = split(S.text, S);
   const gapE = sp.kash ? -0.12 : 0.07;               // kashida tucks under the reveal; Latin keeps a small gap
+  const textStyle = normalizeTextCustomization(S);
   let fs = Math.min(W * .15, H * .24);
   const fam = sp.rtl || S.family !== DEFAULT_FAMILY ? S.family : LATIN_FAMILY;
-  ctx.font = `${S.weight} ${fs}px ${fam}`; ctx.direction = sp.rtl ? 'rtl' : 'ltr';
+  const fontPrefix = `${textStyle.italic ? 'italic ' : ''}${S.weight}`;
+  ctx.font = `${fontPrefix} ${fs}px ${fam}`; ctx.direction = sp.rtl ? 'rtl' : 'ltr';
   let wA = ctx.measureText(sp.a).width, wB = ctx.measureText(sp.b).width;
   const full = wA + wB + animationGap(S.animation) * fs + 2 * gapE * fs;
-  if (full > W * .9) { const k = (W * .9) / full; fs *= k; wA *= k; wB *= k; ctx.font = `${S.weight} ${fs}px ${fam}`; }
+  if (full > W * .9) { const k = (W * .9) / full; fs *= k; wA *= k; wB *= k; ctx.font = `${fontPrefix} ${fs}px ${fam}`; }
 
   const rawProgress = clamp((st.w - LINE) / (OPEN - LINE));
   const easedProgress = getAnimationProgress(S.animation, rawProgress, S.motion);
-  // Every style now shares the original capsule choreography: tight word ->
-  // expanding aperture + separating text -> fully opened reveal.
+  // Every style shares one aperture value for the photo mask and the word split.
   const pw = revealGapWidth(S.animation, easedProgress) * fs, ph = st.h * fs, gap = gapE * fs;
-  const rowW = wA + wB + pw + 2 * gap, cy = H / 2;
+  const rowW = wA + wB + pw + 2 * gap;
+  const startX = alignedStartX(W, rowW, textStyle.textAlignX, .05);
+  const cy = alignedCenterY(H, textStyle.textAlignY, .24);
   let base, pcy;
   if (sp.rtl) {
     const m = ctx.measureText('ا');
     const asc = m.fontBoundingBoxAscent ?? fs * .9, desc = m.fontBoundingBoxDescent ?? fs * .3;
     base = cy - fs / 2 + (fs - (asc + desc)) / 2 + asc - .04 * fs; pcy = cy + .02 * fs;
   } else {
-    // Latin: centre on the capital height so the capsule sits exactly in the middle of the letters
     if (/[\u0900-\u097F\u2E80-\u9FFF\uF900-\uFAFF]/.test(sp.a + sp.b)) {
-      // Chinese / Hindi: centre on the actual height of these letters (they have no capital height)
       const m = ctx.measureText(sp.a + sp.b);
       base = cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; pcy = cy;
     } else {
@@ -285,19 +287,70 @@ export function drawFrame(ctx, W, H, t, options, override = null) {
       base = cy + capH / 2; pcy = cy;
     }
   }
-  ctx.fillStyle = darkMix != null ? css(mixC([22, 22, 22], [244, 244, 244], clamp((darkMix - .5) * 5 + .5))) : (dark ? '#f4f4f4' : '#161616'); ctx.textBaseline = 'alphabetic';
+  const automaticColor = darkMix != null
+    ? css(mixC([22, 22, 22], [244, 244, 244], clamp((darkMix - .5) * 5 + .5)))
+    : (dark ? '#f4f4f4' : '#161616');
+  const baseColor = textStyle.textColor === 'auto' ? automaticColor : textStyle.textColor;
+  const effectPixels = textEffectPixels(textStyle.textEffect, textStyle.textEffectAmount, fs);
+  const drawStyledText = (text, anchorX, baseline, runs) => {
+    const direction = sp.rtl ? 'rtl' : 'ltr';
+    let cursor = anchorX;
+    const safeRuns = runs?.length ? runs : buildStyledTextRuns(text, textStyle.wordColors, baseColor);
+    for (const run of safeRuns) {
+      if (!run.text) continue;
+      const fill = run.color || baseColor;
+      ctx.save();
+      ctx.font = `${fontPrefix} ${fs}px ${fam}`;
+      ctx.direction = direction;
+      ctx.textAlign = direction === 'rtl' ? 'right' : 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = fill;
+      ctx.filter = effectPixels.filter || 'none';
+      if (textStyle.textEffect === 'glow') {
+        ctx.shadowColor = fill; ctx.shadowBlur = effectPixels.shadowBlur || 0;
+      } else if (textStyle.textEffect === 'shadow') {
+        ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = effectPixels.shadowBlur || 0;
+        ctx.shadowOffsetX = effectPixels.shadowX || 0; ctx.shadowOffsetY = effectPixels.shadowY || 0;
+      }
+      if (textStyle.textEffect === 'outline') {
+        ctx.lineJoin = 'round'; ctx.lineWidth = effectPixels.lineWidth || 1;
+        ctx.strokeStyle = isDarkTextPaint(fill) ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.82)';
+        ctx.strokeText(run.text, cursor, baseline);
+      }
+      ctx.fillText(run.text, cursor, baseline);
+      ctx.restore();
+      const runWidth = ctx.measureText(run.text).width;
+      cursor += direction === 'rtl' ? -runWidth : runWidth;
+    }
+  };
 
   let pillL;
+  const normalizedText = S.text.replace(/\s+/g, ' ').trim();
   if (sp.rtl) {
-    const xr = W / 2 + rowW / 2; ctx.textAlign = 'right';
-    ctx.fillText(sp.a, xr, base);
+    const xr = startX + rowW;
+    const insertedKashida = sp.kash ? 'ـ'.repeat(S.kashida) : '';
+    const prefixEnd = Math.max(0, sp.a.length - insertedKashida.length);
+    const suffixLength = Math.max(0, sp.b.length - insertedKashida.length);
+    const suffixStart = Math.max(prefixEnd, normalizedText.length - suffixLength);
+    const aRuns = buildStyledTextRunsForRange(normalizedText, textStyle.wordColors, 0, prefixEnd, baseColor);
+    const bRuns = [
+      ...(insertedKashida ? [{ text: insertedKashida, color: baseColor, word: false }] : []),
+      ...buildStyledTextRunsForRange(normalizedText, textStyle.wordColors, suffixStart, normalizedText.length, baseColor),
+    ];
+    const finalARuns = insertedKashida
+      ? [...aRuns, { text: insertedKashida, color: baseColor, word: false }]
+      : aRuns;
+    drawStyledText(sp.a, xr, base, finalARuns);
     pillL = xr - wA - gap - pw;
-    ctx.fillText(sp.b, pillL - gap, base);
+    drawStyledText(sp.b, pillL - gap, base, bRuns);
   } else {
-    const xl = W / 2 - rowW / 2; ctx.textAlign = 'left';
-    ctx.fillText(sp.a, xl, base);
+    const xl = startX;
+    const splitIndex = Math.max(0, Math.min(normalizedText.length, sp.a.length));
+    const aRuns = buildStyledTextRunsForRange(normalizedText, textStyle.wordColors, 0, splitIndex, baseColor);
+    const bRuns = buildStyledTextRunsForRange(normalizedText, textStyle.wordColors, splitIndex, normalizedText.length, baseColor);
+    drawStyledText(sp.a, xl, base, aRuns);
     pillL = xl + wA + gap;
-    ctx.fillText(sp.b, pillL + pw + gap, base);
+    drawStyledText(sp.b, pillL + pw + gap, base, bRuns);
   }
 
   if (ph > .5 && pw > .5) {

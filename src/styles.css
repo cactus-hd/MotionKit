@@ -1324,3 +1324,180 @@ body { color: #eef0f3; }
   .end-hold-control { grid-template-columns: minmax(0,1fr) 88px; gap: 8px; }
   .timeline-end-hold { padding-inline: 4px; font-size: 8px; }
 }
+
+/* --------------------------------------------------------------------------
+   V0.6.5 — typography controls: color runs, effects, italic and placement.
+   Controls stay quiet; the canvas remains the visual focus.
+   -------------------------------------------------------------------------- */
+.text-style-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  background: #151b23;
+  border: 1px solid rgba(226,235,248,.08);
+  border-radius: 7px;
+}
+.text-style-segmented button {
+  min-height: 33px;
+  border: 0;
+  border-radius: 5px;
+  color: #9ca8b8;
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.text-style-segmented button.active {
+  color: #f5f7fb;
+  background: #303b49;
+  box-shadow: inset 0 0 0 1px rgba(226,235,248,.1);
+}
+.text-color-control {
+  min-width: 0;
+  min-height: 42px;
+  margin-top: 8px;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #151b23;
+  border: 1px solid rgba(226,235,248,.1);
+  border-radius: 7px;
+}
+.text-color-control input[type="color"] {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  padding: 2px;
+  border: 1px solid rgba(226,235,248,.2);
+  border-radius: 6px;
+  background: #222b36;
+  cursor: pointer;
+}
+.text-color-control code {
+  flex: 1;
+  min-width: 0;
+  color: #c4cedb;
+  font: 10px ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.text-color-control button {
+  min-height: 28px;
+  padding: 0 9px;
+  color: #dfe7f2;
+  background: #293543;
+  border: 1px solid rgba(226,235,248,.1);
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.text-color-control button:disabled { opacity: .4; cursor: not-allowed; }
+.word-color-editor { display: flex; flex-direction: column; gap: 2px; }
+.word-color-editor .field-input { min-width: 0; }
+.word-color-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.word-color-chip {
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  color: #e7edf5;
+  background: #19212b;
+  border: 1px solid rgba(226,235,248,.12);
+  border-radius: 6px;
+}
+.word-color-chip button {
+  min-height: 25px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: 9px;
+  cursor: pointer;
+}
+.word-color-chip button + button { padding: 0 7px; color: #8e9aaa; border-inline-start: 1px solid rgba(226,235,248,.1); font-size: 14px; }
+.word-color-chip i { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.22); }
+.text-italic-toggle {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #c4cfdd;
+  background: #151b23;
+  border: 1px solid rgba(226,235,248,.12);
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 650;
+  text-align: start;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.text-italic-toggle.active {
+  color: #f5f2ff;
+  background: rgba(170,160,232,.15);
+  border-color: rgba(170,160,232,.55);
+}
+.text-italic-toggle.active svg { color: #c5b9ff; }
+.text-align-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  background: #151b23;
+  border: 1px solid rgba(226,235,248,.08);
+  border-radius: 7px;
+}
+.text-align-controls button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #9ca8b8;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font-size: 9px;
+  cursor: pointer;
+}
+.text-align-controls button.active {
+  color: #f5f7fb;
+  background: #303b49;
+  box-shadow: inset 0 0 0 1px rgba(226,235,248,.1);
+}
+.text-align-controls button.active svg { color: #d6cbff; }
+.text-align-vertical button { min-height: 33px; }
+@media (max-width: 600px) {
+  .text-align-controls button { gap: 4px; font-size: 8px; }
+  .text-color-control { gap: 7px; }
+}
+
+/* Editable HEX values keep colour selection precise on desktop and touch devices. */
+.text-color-control .text-color-hex {
+  width: 82px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 7px;
+  color: #dfe7f2;
+  background: #0d1218;
+  border: 1px solid rgba(226,235,248,.14);
+  border-radius: 5px;
+  font: 10px ui-monospace, SFMono-Regular, Consolas, monospace;
+  text-transform: uppercase;
+  outline: none;
+}
+.text-color-control .text-color-hex:focus-visible {
+  border-color: #9ab7da;
+  box-shadow: 0 0 0 2px rgba(154,183,218,.18);
+}
+.text-color-control .text-color-hex:disabled { opacity: .4; }
+@media (max-width: 600px) {
+  .text-color-control .text-color-hex { width: 70px; font-size: 9px; }
+}

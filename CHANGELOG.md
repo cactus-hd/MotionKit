@@ -1,3 +1,12 @@
+## 0.6.5 — Typography customization and text placement
+
+- Added automatic or custom HEX text colour, plus per-word colour overrides that follow complete words across the capsule split.
+- Added italic typography and adjustable blur, glow, drop-shadow and outline effects.
+- Added horizontal and vertical composition alignment (left / centre / right and top / centre / bottom).
+- Applied the same text styling through the shared Canvas renderer so live preview, GIF, video and still exports remain consistent.
+- Added defensive normalization for older or malformed project settings while preserving the existing `.wcap` backup format and local project database.
+- Added automated coverage for text runs, partial-word split boundaries, colour validation, alignment geometry, effect scaling and editor integration.
+
 ## 0.6.0 — Timeline duration and custom canvas colour
 
 - Added a configurable final-reveal hold from 0 to 60 seconds.
