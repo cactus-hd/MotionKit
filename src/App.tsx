@@ -4,6 +4,9 @@ import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { HomePage, SettingsPage, TemplatesPage } from './components/HomePage';
 import type { RecipeCard } from './components/HomePage';
 import { EditorPage } from './components/EditorPage';
+import { VideoStudioPage } from './components/VideoStudioPage';
+import { VideoProjectStore } from './video/store';
+import type { VideoProjectSummary } from './video/model';
 import { DEFAULT_EXPORT, DEFAULT_SETTINGS, RECIPES } from './data/presets';
 import { loadBlobPhoto, loadDefaultPhotos, loadImage, imageLooksDark, revokePhotoAssets } from './engine/assets';
 import { clampEndHold, drawFrame, normalizeHexColor, PRE } from './engine/renderer.js';
@@ -18,7 +21,7 @@ import type { ExportProgress, ExportResult } from './engine/exporter';
 import type { ExportSettings, Language, PhotoAsset, PhotoFrameSettings, ProjectRecord, ProjectSettings, ProjectSummary } from './types';
 import './styles.css';
 
- type Page = 'home' | 'templates' | 'projects' | 'settings' | 'editor';
+ type Page = 'home' | 'templates' | 'projects' | 'settings' | 'editor' | 'video-studio';
 
 const safeId = () => globalThis.crypto?.randomUUID?.() || `project-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 const wordFor = (_language: Language) => 'MOTION';
@@ -60,6 +63,9 @@ function App() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState('');
+  const [videoProjectId, setVideoProjectId] = useState<string | null>(null);
+  const [videoProjects, setVideoProjects] = useState<VideoProjectSummary[]>([]);
+  const [videoProjectsError, setVideoProjectsError] = useState('');
   const [editorHistory, dispatchEditorHistory] = useReducer(
     editorHistoryReducer,
     undefined,
@@ -163,6 +169,18 @@ function App() {
   }, []);
 
   useEffect(() => { void refreshProjects(); }, [refreshProjects]);
+
+  const refreshVideoProjects = useCallback(async () => {
+    try { setVideoProjects(await VideoProjectStore.list()); setVideoProjectsError(''); }
+    catch (error) { setVideoProjectsError(error instanceof Error ? error.message : 'Video projects could not be loaded.'); }
+  }, []);
+
+  useEffect(() => { void refreshVideoProjects(); }, [refreshVideoProjects]);
+
+  const handleVideoSaved = useCallback((summary: VideoProjectSummary) => {
+    setVideoProjects(current => [summary, ...current.filter(item => item.id !== summary.id)]
+      .sort((a, b) => b.updatedAt - a.updatedAt));
+  }, []);
 
   useEffect(() => {
     if (page !== 'editor' || !projectId || !grainImage || !activePhotos.length) return;
@@ -455,18 +473,25 @@ function App() {
 
   const pageProps = {
     t, projects, loading: projectsLoading, error: projectsError,
-    activePage: page === 'editor' ? 'home' as const : page,
+    activePage: page === 'editor' || page === 'video-studio' ? 'home' as const : page,
     onNavigate: (next: 'home' | 'templates' | 'projects' | 'settings') => setPage(next),
     onCreate: () => void createProject(), onOpen: (id: string) => void openProject(id),
     onRecipe: chooseRecipe, onImport: (file: File) => void importProject(file),
     onRename: (id: string) => void renameProject(id), onDuplicate: (id: string) => void duplicateProject(id),
     onBackup: (id: string) => void backupProject(id), onDelete: (id: string) => void deleteProject(id),
+    videoProjects, videoProjectsError,
+    onCreateVideo: () => { setVideoProjectId(null); setPage('video-studio'); },
+    onOpenVideo: (id: string) => { setVideoProjectId(id); setPage('video-studio'); },
   };
 
   return (
     <>
       <AnimatePresence mode="wait">
-        {page === 'editor' ? (
+        {page === 'video-studio' ? (
+          <motion.div key="video-studio" className="page-transition" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <VideoStudioPage projectId={videoProjectId} onExit={() => { setPage('home'); void refreshVideoProjects(); }} onSaved={handleVideoSaved} />
+          </motion.div>
+        ) : page === 'editor' ? (
           <motion.div key="editor" className="page-transition" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <EditorPage
               t={t} settings={settings} setSettings={setSettings}

@@ -1,6 +1,33 @@
-# Motion Kit · 0.7.0
+# Motion Kit · 0.8.0
 
-A standalone, local-first motion studio for building typographic photo-reveal animations. The interface is built with React and TypeScript; the frame renderer remains a deterministic Canvas 2D engine so preview and exports share the same composition and timing.
+A local-first motion design and mobile video-editing studio. The original typographic photo-reveal editor remains available, and Video Studio adds a separate FFmpeg-powered editing workflow. The interface uses React and TypeScript; the original reveal renderer remains a deterministic Canvas 2D engine.
+
+## Video Studio (0.8.0)
+
+Motion Kit now includes a mobile-first, local video editor alongside the original motion/reveal editor. Open **Video Studio** from Home to import video, images and one music track; trim and split clips; reorder clips; adjust clip speed, crop, filters, colour, volume and text overlays; then export a verified MP4 with FFmpeg WebAssembly.
+
+### Requirements and first run
+
+- Node.js 22.12 or newer (Vite 8 requirement).
+- Run `npm install`, then `npm run dev`. The install hook copies the single-thread FFmpeg core assets from `@ffmpeg/core` into `public/ffmpeg`.
+- On first export, the browser loads the local FFmpeg core. The source media stays on the device; the WASM engine is downloaded from the app origin.
+- Browser editing is memory intensive. The editor limits imported file size and uses a lower total input budget on phones. Start with 480p/720p and short clips on mobile.
+- Export currently renders MP4 (H.264/AAC). Codec support depends on the FFmpeg core build and the browser used to verify playback.
+
+### Video Studio capabilities
+
+- Sequential multi-clip video/image timeline, trim in/out, split, reorder, and constant speed control (0.25×–4×).
+- A soundtrack/voice-over track with trim, volume, fade in/out and waveform preview.
+- Text overlays with timing, position, colour, font size, weight, italic, alignment, stroke and shadow.
+- Crop/fit, aspect ratios, zoom and per-clip image position.
+- Eight filter presets plus brightness, contrast and saturation controls.
+- Local IndexedDB project storage and MP4 export through FFmpeg WASM.
+
+### Current Video Studio scope
+
+This is the first functional Video Studio foundation, not yet a full InShot replacement. The primary picture track is sequential (video and still-image clips); it supports trim, split, reorder and constant clip speed. There is one music/voice-over track and timed text overlays. Variable speed-ramp curves, transitions, multiple simultaneous video/PIP tracks, keyframe animation, multi-track audio and advanced audio mixing are not included in this release. They should be added as explicit timeline features rather than presented as controls that do not affect the render.
+
+The original Motion/Reveal editor remains available. Video Studio is a separate project type and uses its own IndexedDB database so existing reveal projects are not modified.
 
 ## Product features
 
@@ -22,8 +49,8 @@ A standalone, local-first motion studio for building typographic photo-reveal an
 
 ## Requirements
 
-- Node.js 20.19+ (or 22.12+)
-- npm 10+ recommended
+- Node.js 22.12 or newer (the repository `.nvmrc` selects 22.16.0).
+- npm 10+ recommended.
 
 ## Install and run
 
@@ -70,7 +97,13 @@ src/
   project-backup.js        portable .wcap import/export
   i18n.ts                  English messages
   components/GlassSurface.tsx restrained wrapper around @samasante/liquid-glass
+  video/
+    model.ts               clip timeline, trim/split, timing and normalization
+    store.ts               local video-project IndexedDB store
+    ffmpeg-engine.ts       local FFmpeg processing and verified MP4 export
   types.ts                 shared types
+scripts/
+  copy-ffmpeg-core.mjs     copies the installed FFmpeg core into public/ffmpeg
 public/
   logo.png                 supplied Motion Kit logo
 ```
@@ -85,11 +118,11 @@ Selected controls use [@samasante/liquid-glass](https://github.com/samasante/liq
 
 ## Local data and privacy
 
-Projects remain in the current browser profile using IndexedDB. The app does not upload projects to a server. Clearing site data can remove saved work; export a `.wcap` backup to preserve or transfer a project.
+Projects remain in the current browser profile using IndexedDB. The app does not upload projects to a server. Video files are processed locally in the browser. Clearing site data can remove saved work; export a `.wcap` backup for the original Reveal projects. Video Studio projects currently remain in their own local IndexedDB store; portable video-project backup is not included yet.
 
 ## Deployment
 
-The included `vercel.json` configures the Vite build output (`dist`) and static asset cache headers.
+The included `vercel.json` configures the Vite build output (`dist`) and static asset cache headers. The FFmpeg core assets are generated from the installed npm package during `postinstall`, `predev` and `prebuild`; do not commit generated `public/ffmpeg` files unless you have reviewed the applicable FFmpeg licensing requirements.
 ## V0.6.0 — Timing and custom canvas colour
 
 - Added an adjustable final-reveal hold (0–60 seconds), shared by the preview, timeline and GIF/video exporters.
@@ -98,7 +131,7 @@ The included `vercel.json` configures the Vite build output (`dist`) and static 
 - Extended the image track to show the final hold as a separate timeline segment.
 - Older projects are migrated by merging the new defaults; existing image backgrounds and project backups remain compatible.
 
-## V0.7.0 — Production workflow and composition tools
+## V0.8.0 — Production workflow and composition tools
 
 - Added bounded Undo/Redo history for composition settings, per-image framing and photo order; rapid slider changes are coalesced into a single history step.
 - Added keyboard workflow shortcuts for playback, frame stepping, save, export, undo/redo and timeline boundaries.

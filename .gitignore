@@ -8,3 +8,6 @@ dist/
 *.tsbuildinfo
 exports/
 *.wcap
+
+# FFmpeg WebAssembly assets are copied from npm during install/build.
+public/ffmpeg/

@@ -1,17 +1,20 @@
 {
   "name": "motion-kit",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
-  "description": "An independent React and TypeScript motion studio for typographic photo-reveal animations.",
+  "description": "Motion Kit video and motion design studio with local FFmpeg rendering.",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/copy-ffmpeg-core.mjs",
     "build": "tsc -b && vite build",
+    "prebuild": "node scripts/copy-ffmpeg-core.mjs",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --experimental-strip-types --test",
+    "postinstall": "node scripts/copy-ffmpeg-core.mjs"
   },
   "dependencies": {
     "gifenc": "^1.0.3",
@@ -19,7 +22,9 @@
     "motion": "^12.23.24",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@samasante/liquid-glass": "0.1.1"
+    "@samasante/liquid-glass": "0.1.1",
+    "@ffmpeg/ffmpeg": "0.12.15",
+    "@ffmpeg/core": "0.12.10"
   },
   "devDependencies": {
     "@types/react": "^19.2.7",

@@ -10,8 +10,8 @@ test('package and document metadata use Motion Kit branding', async () => {
   const html = await read('index.html');
   const locale = await read('src/i18n.ts');
   assert.equal(pkg.name, 'motion-kit');
-  assert.equal(pkg.version, '0.7.0');
-  assert.match(await read('src/components/HomePage.tsx'), /<code>0\.7\.0<\/code>/);
+  assert.equal(pkg.version, '0.8.0');
+  assert.match(await read('src/components/HomePage.tsx'), /<code>0\.8\.0<\/code>/);
   assert.match(html, /<title>Motion Kit<\/title>/);
   assert.match(html, /href="\/logo\.png"/);
   assert.match(locale, /appName: 'Motion Kit'/);

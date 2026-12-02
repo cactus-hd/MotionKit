@@ -3,9 +3,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDownToLine, ArrowRight, ArrowUpRight, ChevronDown, Copy, FileImage,
   Compass, FolderOpen, Grid2X2, Home, MoreHorizontal, Plus, Search, Settings,
-  Trash2, Type,
+  Trash2, Type, Clapperboard, Clock3, Film,
 } from 'lucide-react';
 import type { ProjectSummary } from '../types';
+import type { VideoProjectSummary } from '../video/model';
 import type { LocaleStrings } from '../i18n';
 import { ANIMATION_MODES } from '../data/presets';
 import { GlassSurface } from './GlassSurface';
@@ -27,6 +28,10 @@ interface Props {
   onDuplicate: (id: string) => void;
   onBackup: (id: string) => void;
   onDelete: (id: string) => void;
+  videoProjects: VideoProjectSummary[];
+  videoProjectsError: string;
+  onCreateVideo: () => void;
+  onOpenVideo: (id: string) => void;
 }
 
 const recipeIds = ['editorial', 'orbit', 'signal', 'cut', 'wave', 'precision'];
@@ -178,7 +183,7 @@ function ProjectRow({ project, t, onOpen, onRename, onDuplicate, onBackup, onDel
 }
 
 export function HomePage(props: Props) {
-  const { t, projects, loading, error, activePage, onNavigate, onCreate, onOpen, onRecipe, onImport, onRename, onDuplicate, onBackup, onDelete } = props;
+  const { t, projects, loading, error, activePage, onNavigate, onCreate, onOpen, onRecipe, onImport, onRename, onDuplicate, onBackup, onDelete, videoProjects, videoProjectsError, onCreateVideo, onOpenVideo } = props;
   const [query, setQuery] = useState('');
   const [allProjects, setAllProjects] = useState(false);
   useEffect(() => {
@@ -197,6 +202,17 @@ export function HomePage(props: Props) {
           <div><h1>Make words move.</h1><p>A word. A sequence of images. One considered reveal.</p></div>
         </section>
 
+        <section className="video-studio-launch" aria-labelledby="video-studio-home-title">
+          <div className="video-studio-launch-art" aria-hidden="true"><span /><span /><span /></div>
+          <div className="video-studio-launch-copy">
+            <span className="video-studio-eyebrow"><Clapperboard size={13} /> VIDEO STUDIO</span>
+            <h2 id="video-studio-home-title">A full edit starts here.</h2>
+            <p>Cut clips, shape the frame, add music and titles, then render locally with FFmpeg.</p>
+            <button type="button" className="video-studio-launch-button" onClick={onCreateVideo}><Plus size={17} /> Open Video Studio <ArrowUpRight size={16} /></button>
+          </div>
+          <div className="video-studio-launch-meta"><span>Multi-track</span><i /> <span>Color & filters</span><i /> <span>MP4 export</span></div>
+        </section>
+
         <section className="start-grid" aria-label="Start a project">
           <GlassSurface className="start-glass start-glass-primary" radius={22}>
             <motion.button className="start-card start-primary" onClick={onCreate} whileHover={{ y: -3 }} whileTap={{ scale: .99 }}>
@@ -213,6 +229,17 @@ export function HomePage(props: Props) {
             </motion.button>
           </GlassSurface>
         </section>
+
+        {(videoProjects.length > 0 || videoProjectsError) && <section className="video-projects-section">
+          <div className="section-heading"><h2>Recent video projects</h2><span className="project-count">{videoProjects.length}</span></div>
+          {videoProjectsError ? <div className="projects-state projects-error">{videoProjectsError}</div> : <div className="video-project-grid">
+            {videoProjects.slice(0, 3).map(item => <button type="button" key={item.id} className="video-project-card" onClick={() => onOpenVideo(item.id)}>
+              <div className="video-project-thumb">{item.thumbnail ? <img src={item.thumbnail} alt="" /> : <Film size={25} />}<span><Play size={12} fill="currentColor" /></span></div>
+              <div className="video-project-copy"><strong dir="auto">{item.title}</strong><small><Clock3 size={11} /> {Math.floor(item.duration / 60)}:{String(Math.floor(item.duration % 60)).padStart(2, '0')} · {item.clipCount} clips</small></div>
+              <ArrowUpRight size={16} />
+            </button>)}
+          </div>}
+        </section>}
 
         <section className="quick-section">
           <div className="section-heading"><h2>{t.quickStyles}</h2></div>
@@ -285,7 +312,7 @@ export function SettingsPage(props: Props) {
             <div className="settings-card-copy"><strong>Arabic-script font fallback</strong><p>Vazirmatn remains available for projects that contain right-to-left text.</p></div>
           </section>
         </GlassSurface>
-        <div className="settings-version"><BrandLogo /><span>Motion Kit</span><code>0.7.0</code></div>
+        <div className="settings-version"><BrandLogo /><span>Motion Kit</span><code>0.8.0</code></div>
       </main>
       <BottomNav page={activePage} t={t} onNavigate={onNavigate} onCreate={onCreate} />
     </div>

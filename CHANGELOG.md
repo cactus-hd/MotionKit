@@ -82,3 +82,13 @@
 - Rebuilt bottom navigation as a four-icon outlined capsule with a separate circular create action.
 - Added a real Projects destination that scrolls to the existing project library.
 - Preserved the existing IndexedDB database and `.wcap` format for project and backup compatibility.
+
+## 0.8.0 — Video Studio foundation
+
+- Added a mobile-first video editing workspace with an independent multi-clip timeline.
+- Added local video, image and audio import, project persistence, trim, split, reorder and clip speed controls.
+- Added canvas ratios, fit/crop, zoom, image position, filter presets and colour adjustments.
+- Added timed text overlays with typography, position, stroke and shadow controls.
+- Added soundtrack volume, trim and fade controls with waveform preview.
+- Added local FFmpeg WebAssembly MP4 export with progress, cancellation, media metadata verification and input size limits.
+- Added Home launch and recent video project cards while preserving the original motion/reveal editor and project store.
