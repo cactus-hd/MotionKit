@@ -1,0 +1,32 @@
+name: motion_kit_flutter
+description: Native Flutter companion for Motion Kit - local-first motion and video editing studio.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.11.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  archive: ^4.7.1
+  google_fonts: ^6.3.2
+  image_picker: ^1.2.4
+  file_picker: ^13.4.1
+  path_provider: ^2.1.5
+  shared_preferences: ^2.5.3
+  video_player: ^2.10.1
+  share_plus: ^13.3.1
+  ffmpeg_kit_flutter_new_full: ^3.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/logo.png
+    - assets/images/grain.jpg
+    - assets/images/samples/

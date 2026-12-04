@@ -1,26 +1,28 @@
-# Motion Kit — Design direction (0.7.0)
+# Motion Kit mobile design direction
 
-Motion Kit is a focused, dark typographic motion workspace. The supplied monochrome logo is the visual mark; avoid generating replacement marks or introducing unrelated accent colors.
+## Product
 
-## Workspace principles
+Motion Kit is a local-first video and text-motion editor. The primary home-screen jobs are starting an edit and returning to a saved project. The editor should keep the canvas, timeline, and controls visible and usable on a phone.
 
-- The Canvas renderer remains the single source of truth for preview and exports. UI controls must update project data consumed by that renderer; avoid visual-only controls.
-- Keep the preview visually dominant. Inspector panels should be contextual and compact, with clear active states and no decorative card stacks.
-- The bottom navigation is a compact mobile dock: an outlined glass capsule with four destinations (Home, Templates, Projects, Settings) and a separate circular create action.
-- Use Liquid Glass selectively. Keep contrast explicit, keep photo previews unfiltered, and preserve a readable dark CSS fallback when optical bending is unavailable.
-- Preserve keyboard access and native focus behaviour. Shortcuts must not hijack buttons, links, text inputs, selects, or editable content.
+## Visual identity
 
-## Editing workflow
+- Use the existing ink-and-paper palette for project browsing: warm paper `#F4F3F0`, ink `#171719`, muted text `#85858D`, and hairlines `#E5E4E1`.
+- Use the editor's near-black canvas `#0A0A0C` and restrained lavender `#B5A9FF` only for active editing states.
+- Keep Figtree for the existing wordmark and interface. Use a clear size hierarchy; small uppercase labels are secondary, never the only way to understand a control.
+- Prefer compact, purposeful surfaces with restrained corners. Do not repeat the same rounded-card treatment for every section.
+- Motion should explain state changes and remain short; never delay access to an edit.
 
-- Timeline is a chronological, left-to-right coordinate system, including in RTL-authored text projects.
-- Zoom and snapping must affect timeline interaction only; they must not alter the actual composition duration or playback timing.
-- Image ordering and per-image framing are project data shared by preview, timeline, persistence and export.
-- Safe-area / thirds guides are preview overlays only and must never enter exported pixels.
-- Undo/Redo is bounded and coalesces continuous slider changes. Current history scope covers composition settings, image framing and image ordering; binary asset upload/removal and export-only settings are outside the history stack.
-- Autosaves are serialized so overlapping writes cannot reorder the latest project state.
+## Home screen
 
-## Export and templates
+- Treat Home as a project workspace, not a marketing page.
+- Put the real actions first: create an animated title or start a video edit. Keep import in the header, then show recent projects before secondary template shortcuts.
+- Show real project names, types, dates, and available thumbnails. Empty-state copy must state what is empty and how to proceed.
+- Do not add invented metrics, fake collaboration, AI badges, decorative gradients, or generic promotional claims.
 
-- Social export profiles are starting points, not forced presets: selecting one updates canvas ratio, resolution and frame rate while retaining the selected format and quality.
-- Keep user project data local in IndexedDB. `.wcap` backup is the portable boundary for moving projects between browser profiles.
-- New features should extend existing project defaults and normalize older projects rather than requiring destructive database migrations.
+## Editor
+
+- Keep the preview canvas visually dominant while preserving a visible timeline and reachable editing controls.
+- Use touch-sized actions and responsive layouts that do not depend on unbounded flex constraints.
+- The CapCut reference is for editing-workflow expectations only; do not copy its branding or screen composition.
+
+Dial: ENERGY 2 / RHYTHM 3 / MOTION 1
