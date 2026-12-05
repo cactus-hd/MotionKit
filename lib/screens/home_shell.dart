@@ -8,7 +8,6 @@ import '../models/motion_project.dart';
 import '../services/project_store.dart';
 import '../widgets/motion_ui.dart';
 import 'motion_editor_screen.dart';
-import 'video_studio_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -35,7 +34,7 @@ class _HomeShellState extends State<HomeShell> {
     setState(() { _projects = items; _loading = false; });
   }
 
-  MotionProject _newProject({Map<String, dynamic>? recipe, String kind = 'motion'}) {
+  MotionProject _newProject({Map<String, dynamic>? recipe}) {
     final settings = MotionSettings();
     if (recipe != null) {
       settings.animation = recipe['animation'] as String? ?? 'capsule';
@@ -47,8 +46,8 @@ class _HomeShellState extends State<HomeShell> {
     }
     return MotionProject(
       id: compactId(),
-      title: recipe?['name'] as String? ?? (kind == 'video' ? 'Untitled Video' : settings.text),
-      createdAt: DateTime.now(), updatedAt: DateTime.now(), settings: settings, kind: kind,
+      title: recipe?['name'] as String? ?? settings.text,
+      createdAt: DateTime.now(), updatedAt: DateTime.now(), settings: settings,
     );
   }
 
@@ -58,18 +57,8 @@ class _HomeShellState extends State<HomeShell> {
     await _open(project);
   }
 
-  Future<void> _createVideo() async {
-    final project = _newProject(kind: 'video');
-    await _store.save(project);
-    await _open(project);
-  }
-
   Future<void> _open(MotionProject project) async {
-    if (project.kind == 'video') {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoStudioScreen(project: project, store: _store)));
-    } else {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MotionEditorScreen(project: project, store: _store)));
-    }
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MotionEditorScreen(project: project, store: _store)));
     await _refresh();
   }
 
@@ -91,7 +80,7 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _duplicate(MotionProject project) async {
     final duplicate = MotionProject(
       id: compactId(), title: '${project.title} Copy', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-      settings: project.settings.clone(), photos: List.of(project.photos), kind: project.kind,
+      settings: project.settings.clone(), photos: List.of(project.photos),
       extra: (jsonDecode(jsonEncode(project.extra)) as Map).cast<String, dynamic>(), thumbnailPath: project.thumbnailPath,
     );
     await _store.save(duplicate);
@@ -184,7 +173,7 @@ class _HomeShellState extends State<HomeShell> {
 
       final restored = MotionProject(
         id: compactId(), title: '${imported.title} (Imported)', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-        settings: imported.settings.clone(), photos: List.of(imported.photos), kind: imported.kind,
+        settings: imported.settings.clone(), photos: List.of(imported.photos),
         extra: (jsonDecode(jsonEncode(imported.extra)) as Map).cast<String, dynamic>(),
         thumbnailPath: imported.thumbnailPath,
       );
@@ -404,10 +393,9 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _HomePage(projects: _projects, loading: _loading, onCreate: () => _createMotion(), onTemplates: () => setState(() => _tab = 1), onVideo: _createVideo, onOpen: _open, onRecipe: _createFromRecipe, onImport: _importProject),
+      _HomePage(projects: _projects, loading: _loading, onCreate: () => _createMotion(), onTemplates: () => setState(() => _tab = 1), onProjects: () => setState(() => _tab = 2), onOpen: _open, onRecipe: _createFromRecipe, onImport: _importProject),
       _TemplatesPage(onRecipe: _createFromRecipe, onImport: _importProject),
       _ProjectsPage(projects: _projects, query: _query, onQuery: (value) => setState(() => _query = value), loading: _loading, onOpen: _open, onActions: _openProjectActions, onImport: _importProject),
-      _SettingsPage(onImport: _importProject),
     ];
     return Scaffold(
       body: SafeArea(bottom: false, child: Column(children: [
@@ -419,12 +407,12 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _HomePage extends StatelessWidget {
-  const _HomePage({required this.projects, required this.loading, required this.onCreate, required this.onTemplates, required this.onVideo, required this.onOpen, required this.onRecipe, required this.onImport});
+  const _HomePage({required this.projects, required this.loading, required this.onCreate, required this.onTemplates, required this.onProjects, required this.onOpen, required this.onRecipe, required this.onImport});
   final List<MotionProject> projects;
   final bool loading;
   final VoidCallback onCreate;
   final VoidCallback onTemplates;
-  final VoidCallback onVideo;
+  final VoidCallback onProjects;
   final ValueChanged<MotionProject> onOpen;
   final ValueChanged<Map<String, dynamic>> onRecipe;
   final VoidCallback onImport;
@@ -432,31 +420,30 @@ class _HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(children: [
     PageHeader(onImport: onImport),
-    Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 22, 20, 24), children: [
-      const Text('Your next cut.', style: TextStyle(fontSize: 30, height: 1.05, letterSpacing: -1.5, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      const Text('Pick up a draft or start something new.', style: TextStyle(color: muted, fontSize: 13, height: 1.5)),
-      const SizedBox(height: 19),
+    Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 25, 20, 25), children: [
+      const Text('Make type move.', style: TextStyle(fontSize: 31, height: 1.05, letterSpacing: -1.6, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 7),
+      const Text('Turn a photo and a phrase into a motion piece.', style: TextStyle(color: muted, fontSize: 13, height: 1.5)),
+      const SizedBox(height: 20),
       Row(children: [
-        Expanded(child: _StartCard(title: 'New motion', subtitle: 'Animate a title', icon: Icons.add_rounded, color: Colors.white, onTap: onCreate)),
+        Expanded(child: _StartCard(title: 'Create motion', subtitle: 'Start with your own idea', icon: Icons.add_rounded, color: const Color(0xFF596CFF), onTap: onCreate)),
         const SizedBox(width: 10),
-        Expanded(child: _StartCard(title: 'Edit video', subtitle: 'Build a timeline', icon: Icons.movie_creation_outlined, color: const Color(0xFFE9E8E4), onTap: onVideo)),
+        Expanded(child: _StartCard(title: 'Browse styles', subtitle: 'Choose a starting point', icon: Icons.auto_awesome_rounded, color: const Color(0xFFFF6680), onTap: onTemplates)),
       ]),
-      const SizedBox(height: 26),
-      SectionHeading('Recent projects', count: '${projects.length}'),
+      const SizedBox(height: 24),
+      SectionHeading('Made to move', action: 'All styles', onAction: onTemplates),
+      const SizedBox(height: 11),
+      SizedBox(height: 124, child: ListView(scrollDirection: Axis.horizontal, children: [
+        _StyleCard(recipe: recipePresets[0], imageIndex: 1, onTap: () => onRecipe(recipePresets[0])),
+        _StyleCard(recipe: recipePresets[1], imageIndex: 2, onTap: () => onRecipe(recipePresets[1])),
+        _StyleCard(recipe: recipePresets[4], imageIndex: 3, onTap: () => onRecipe(recipePresets[4])),
+      ])),
+      const SizedBox(height: 24),
+      SectionHeading('Recent motions', count: '${projects.length}', action: projects.isEmpty ? null : 'See all', onAction: onProjects),
       const SizedBox(height: 9),
       if (loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
       else if (projects.isEmpty) _EmptyProjects(onCreate: onCreate)
-      else ...projects.take(4).map((project) => _ProjectTile(project: project, onTap: () => onOpen(project))),
-      const SizedBox(height: 18),
-      SectionHeading('Start with a style', action: 'Browse templates', onAction: onTemplates),
-      const SizedBox(height: 11),
-      SizedBox(height: 89, child: ListView(scrollDirection: Axis.horizontal, children: [
-        _QuickStyle(name: 'Capsule', mode: 'capsule', onTap: () => onRecipe(recipePresets[0])),
-        _QuickStyle(name: 'Portal', mode: 'portal', onTap: () => onRecipe({'name': 'Portal', 'animation': 'portal', 'ratio': '1:1', 'bg': 'grain'})),
-        _QuickStyle(name: 'Wave', mode: 'wave', onTap: () => onRecipe(recipePresets[4])),
-        _QuickStyle(name: 'Shutter', mode: 'shutter', onTap: () => onRecipe({'name': 'Shutter', 'animation': 'shutter', 'ratio': '1:1', 'bg': 'grain'})),
-      ])),
+      else ...projects.take(3).map((project) => _ProjectTile(project: project, onTap: () => onOpen(project))),
     ])),
   ]);
 }
@@ -469,58 +456,63 @@ class _StartCard extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: color, borderRadius: BorderRadius.circular(20), clipBehavior: Clip.antiAlias,
-    child: InkWell(onTap: onTap, child: Container(
-      height: 145, padding: const EdgeInsets.all(17), decoration: BoxDecoration(border: Border.all(color: line), borderRadius: BorderRadius.circular(20)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 34, height: 34, decoration: BoxDecoration(color: const Color(0xFFECEBE8), borderRadius: BorderRadius.circular(11)), child: Icon(icon, size: 19)),
-        const Spacer(), Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -.5)),
-        const SizedBox(height: 4), Row(children: [Expanded(child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: muted))), const Icon(Icons.north_east_rounded, size: 17)]),
-      ]),
-    )),
+    color: color,
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 151,
+        child: Stack(children: [
+          Positioned(right: -21, top: -31, child: Container(width: 106, height: 106, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), shape: BoxShape.circle))),
+          Positioned(right: 15, bottom: -34, child: Container(width: 84, height: 84, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), shape: BoxShape.circle))),
+          Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 35, height: 35, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .17), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: Colors.white, size: 20)),
+              const Spacer(),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: -.4)),
+              const SizedBox(height: 4),
+              Row(children: [Expanded(child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .82), fontSize: 9))), Icon(Icons.north_east_rounded, color: Colors.white.withValues(alpha: .9), size: 15)]),
+            ]),
+          ),
+        ]),
+      ),
+    ),
   );
 }
 
-class _QuickStyle extends StatelessWidget {
-  const _QuickStyle({required this.name, required this.mode, required this.onTap});
-  final String name, mode;
+class _StyleCard extends StatelessWidget {
+  const _StyleCard({required this.recipe, required this.imageIndex, required this.onTap});
+  final Map<String, dynamic> recipe;
+  final int imageIndex;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(right: 9), child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(16), child: Container(
-    width: 88, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white, border: Border.all(color: line), borderRadius: BorderRadius.circular(16)),
-    child: Column(children: [Expanded(child: Center(child: _MotionGlyph(mode: mode))), const SizedBox(height: 7), Text(name, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))]),
-  )));
-}
-
-class _MotionGlyph extends StatelessWidget {
-  const _MotionGlyph({required this.mode});
-  final String mode;
-  @override
-  Widget build(BuildContext context) => CustomPaint(size: const Size(39, 33), painter: _GlyphPainter(mode));
-}
-
-class _GlyphPainter extends CustomPainter {
-  _GlyphPainter(this.mode);
-  final String mode;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()..color = const Color(0xFF29292D)..style = PaintingStyle.stroke..strokeWidth = 2;
-    final fill = Paint()..color = const Color(0xFF29292D);
-    final r = Rect.fromLTWH(2, 7, size.width - 4, 19);
-    switch (mode) {
-      case 'portal': canvas.drawCircle(Offset(size.width / 2, size.height / 2), 11, stroke); break;
-      case 'wave':
-        final path = Path()..moveTo(2, 18)..cubicTo(10, 1, 15, 29, 22, 15)..cubicTo(28, 3, 33, 26, 37, 13);
-        canvas.drawPath(path, stroke); break;
-      case 'shutter':
-        canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(8)), stroke);
-        canvas.drawRect(const Rect.fromLTWH(2, 7, 8, 19), fill); canvas.drawRect(const Rect.fromLTWH(29, 7, 8, 19), fill); break;
-      case 'capsule': canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(12)), fill); break;
-      default: canvas.drawRect(r, stroke);
-    }
-  }
-  @override
-  bool shouldRepaint(covariant _GlyphPainter oldDelegate) => oldDelegate.mode != mode;
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 10),
+    child: Material(
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 145,
+          child: Stack(fit: StackFit.expand, children: [
+            Image.asset('assets/images/samples/$imageIndex.jpg', fit: BoxFit.cover),
+            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black.withValues(alpha: .75)]))),
+            Positioned(left: 12, right: 10, bottom: 11, child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(recipe['name'] as String, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text((recipe['animation'] as String).toUpperCase(), style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 8, letterSpacing: .8)),
+              ])),
+              const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 17),
+            ])),
+          ]),
+        ),
+      ),
+    ),
+  );
 }
 
 class _ProjectTile extends StatelessWidget {
@@ -543,7 +535,9 @@ class _ProjectTile extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(color: const Color(0xFFE9E8E5), borderRadius: BorderRadius.circular(10)),
-              child: Icon(project.kind == 'video' ? Icons.movie_creation_outlined : Icons.motion_photos_on_outlined, size: 20),
+              child: project.thumbnailPath == null
+                  ? const Icon(Icons.motion_photos_on_outlined, size: 20)
+                  : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.file(File(project.thumbnailPath!), fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.motion_photos_on_outlined, size: 20))),
             ),
             const SizedBox(width: 11),
             Expanded(child: Column(
@@ -551,7 +545,7 @@ class _ProjectTile extends StatelessWidget {
               children: [
                 Text(project.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
-                Text('${project.kind == 'video' ? 'Video Studio' : project.settings.animation.toUpperCase()}  ·  ${_relativeDate(project.updatedAt)}', style: const TextStyle(fontSize: 9, color: muted)),
+                Text('${project.settings.animation.toUpperCase()}  ·  ${_relativeDate(project.updatedAt)}', style: const TextStyle(fontSize: 9, color: muted)),
               ],
             )),
             const Icon(Icons.arrow_outward_rounded, size: 16, color: muted),
@@ -596,16 +590,37 @@ class _TemplatesPage extends StatelessWidget {
       const SizedBox(height: 21),
       GridView.builder(
         shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: recipePresets.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .93),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .84),
         itemBuilder: (context, index) {
           final recipe = recipePresets[index];
-          return InkWell(onTap: () => onRecipe(recipe), borderRadius: BorderRadius.circular(18), child: Container(
-            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: line), borderRadius: BorderRadius.circular(18)), clipBehavior: Clip.antiAlias,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Stack(fit: StackFit.expand, children: [Image.asset('assets/images/samples/${index % 4 + 1}.jpg', fit: BoxFit.cover), Container(color: Colors.black.withValues(alpha: .13)), Positioned(left: 10, top: 10, child: Container(padding: const EdgeInsets.all(7), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .32), borderRadius: BorderRadius.circular(9)), child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 16)))])),
-              Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 11), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(recipe['name'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)), const SizedBox(height: 4), Text('${(recipe['animation'] as String).toUpperCase()}  ·  ${recipe['ratio']}', style: const TextStyle(color: muted, fontSize: 9, letterSpacing: .5))])),
-            ]),
-          ));
+          return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey('template-${recipe['id']}'),
+              onTap: () => onRecipe(recipe),
+              child: Container(
+                decoration: BoxDecoration(border: Border.all(color: line), borderRadius: BorderRadius.circular(18)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Stack(fit: StackFit.expand, children: [
+                    Image.asset('assets/images/samples/${index % 4 + 1}.jpg', fit: BoxFit.cover),
+                    DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .38)]))),
+                    Positioned(left: 10, top: 10, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(20)), child: Text('${recipe['ratio']}', style: const TextStyle(color: ink, fontSize: 9, fontWeight: FontWeight.w800)))),
+                    Positioned(left: 12, bottom: 11, right: 12, child: Text((recipe['animation'] as String).toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1))),
+                  ])),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+                    child: Row(children: [
+                      Expanded(child: Text(recipe['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_rounded, size: 15, color: Color(0xFF596CFF)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          );
         },
       ),
     ])),
@@ -628,7 +643,7 @@ class _ProjectsPage extends StatelessWidget {
       PageHeader(onImport: onImport),
       Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 27, 20, 24), children: [
         const Text('Projects', style: TextStyle(fontSize: 31, letterSpacing: -1.5, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 7), const Text('Your motion and video work, stored on this device.', style: TextStyle(color: muted, fontSize: 12)),
+        const SizedBox(height: 7), const Text('Your motion projects, stored on this device.', style: TextStyle(color: muted, fontSize: 12)),
         const SizedBox(height: 17),
         Container(height: 45, padding: const EdgeInsets.symmetric(horizontal: 13), decoration: BoxDecoration(color: Colors.white, border: Border.all(color: line), borderRadius: BorderRadius.circular(13)), child: Row(children: [const Icon(Icons.search_rounded, size: 18, color: muted), const SizedBox(width: 8), Expanded(child: TextField(onChanged: onQuery, decoration: const InputDecoration(border: InputBorder.none, hintText: 'Search projects', hintStyle: TextStyle(color: Color(0xFF9A999F), fontSize: 12)), style: const TextStyle(fontSize: 12)))])),
         const SizedBox(height: 15),
@@ -649,46 +664,13 @@ class _ProjectListRow extends StatelessWidget {
     decoration: BoxDecoration(color: Colors.white, border: Border.all(color: line), borderRadius: BorderRadius.circular(15)),
     child: Row(children: [
       Expanded(child: InkWell(onTap: onOpen, borderRadius: BorderRadius.circular(15), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-        Container(width: 47, height: 47, decoration: BoxDecoration(color: const Color(0xFFE9E8E5), borderRadius: BorderRadius.circular(10)), child: Icon(project.kind == 'video' ? Icons.movie_creation_outlined : Icons.motion_photos_on_outlined)),
-        const SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(project.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)), const SizedBox(height: 4), Text('${project.kind == 'video' ? 'Video Studio' : project.settings.animation} · ${_relativeDate(project.updatedAt)}', style: const TextStyle(fontSize: 9, color: muted))])),
+        Container(width: 47, height: 47, decoration: BoxDecoration(color: const Color(0xFFE9E8E5), borderRadius: BorderRadius.circular(10)), child: project.thumbnailPath == null ? const Icon(Icons.motion_photos_on_outlined) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.file(File(project.thumbnailPath!), fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.motion_photos_on_outlined)))),
+        const SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(project.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)), const SizedBox(height: 4), Text('${project.settings.animation} · ${_relativeDate(project.updatedAt)}', style: const TextStyle(fontSize: 9, color: muted))])),
       ])))),
       IconButton(onPressed: onActions, icon: const Icon(Icons.more_horiz_rounded, size: 20, color: muted)),
       const SizedBox(width: 4),
     ]),
   ));
-}
-
-class _SettingsPage extends StatelessWidget {
-  const _SettingsPage({required this.onImport});
-  final VoidCallback onImport;
-  @override
-  Widget build(BuildContext context) => Column(children: [
-    PageHeader(onImport: onImport),
-    Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 27, 20, 24), children: [
-      const Text('Settings', style: TextStyle(fontSize: 31, letterSpacing: -1.5, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 7), const Text('A local-first workspace for your creative work.', style: TextStyle(color: muted, fontSize: 12)),
-      const SizedBox(height: 20),
-      const _InfoCard(icon: Icons.storage_outlined, title: 'Local storage', body: 'Projects and imported media stay on this device. Nothing is uploaded to a Motion Kit server.'),
-      const SizedBox(height: 10),
-      const _InfoCard(icon: Icons.translate_rounded, title: 'Arabic-script support', body: 'Project text uses the system text stack with RTL direction support. Use a device font with Arabic glyphs for the closest match.'),
-      const SizedBox(height: 10),
-      const _InfoCard(icon: Icons.movie_filter_outlined, title: 'Video rendering', body: 'FFmpeg runs on-device. Export time and available codecs depend on the phone and installed native build.'),
-      const SizedBox(height: 30),
-      const Center(child: BrandLockup()),
-      const SizedBox(height: 5), const Center(child: Text('Motion Kit · Flutter edition', style: TextStyle(color: muted, fontSize: 10))),
-    ])),
-  ]);
-}
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.icon, required this.title, required this.body});
-  final IconData icon;
-  final String title, body;
-  @override
-  Widget build(BuildContext context) => SoftCard(padding: const EdgeInsets.all(16), radius: 17, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFFECEBE7), borderRadius: BorderRadius.circular(11)), child: Icon(icon, size: 18)),
-    const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)), const SizedBox(height: 5), Text(body, style: const TextStyle(color: muted, fontSize: 10, height: 1.55))])),
-  ]));
 }
 
 class _BottomDock extends StatelessWidget {
@@ -702,7 +684,6 @@ class _BottomDock extends StatelessWidget {
       DockButton(icon: Icons.home_outlined, label: 'Home', active: tab == 0, onTap: () => onSelect(0)),
       DockButton(icon: Icons.grid_view_rounded, label: 'Templates', active: tab == 1, onTap: () => onSelect(1)),
       DockButton(icon: Icons.folder_open_outlined, label: 'Projects', active: tab == 2, onTap: () => onSelect(2)),
-      DockButton(icon: Icons.tune_rounded, label: 'Settings', active: tab == 3, onTap: () => onSelect(3)),
     ]))),
     const SizedBox(width: 10),
     SizedBox(width: 54, height: 54, child: Material(color: ink, shape: const CircleBorder(), elevation: 5, shadowColor: Colors.black26, child: InkWell(onTap: onCreate, customBorder: const CircleBorder(), child: const Icon(Icons.add_rounded, color: Colors.white, size: 25)))),

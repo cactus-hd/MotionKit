@@ -5,11 +5,11 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
-import 'dart:ui' show Size;
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:motion_kit_flutter/main.dart';
+import 'package:motion_kit_flutter/services/project_store.dart';
 
 void main() {
   setUp(() {
@@ -25,26 +25,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Motion Kit'), findsWidgets);
-    expect(find.text('Your next cut.'), findsOneWidget);
-    expect(find.text('New motion'), findsOneWidget);
-    expect(find.text('Edit video'), findsOneWidget);
+    expect(find.text('Make type move.'), findsOneWidget);
+    expect(find.text('Create motion'), findsOneWidget);
+    expect(find.text('Browse styles'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Edit video'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('video edit action opens the clip timeline', (tester) async {
+  testWidgets('selecting a template opens a project with its recipe', (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MotionKitApp());
-    await tester.tap(find.text('Edit video'));
+    await tester.tap(find.text('Templates').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('template-editorial')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('template-editorial')));
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    expect(find.text('VIDEO STUDIO'), findsOneWidget);
-    expect(find.text('TIMELINE'), findsOneWidget);
-    expect(find.text('Add video or photo clips'), findsOneWidget);
+    final projects = await ProjectStore().loadAll();
+    expect(projects, hasLength(1));
+    expect(projects.single.title, 'Editorial');
+    expect(projects.single.settings.ratio, '4:5');
+    expect(projects.single.settings.animation, 'capsule');
     expect(tester.takeException(), isNull);
   });
 
@@ -56,7 +64,7 @@ void main() {
 
     await tester.pumpWidget(const MotionKitApp());
     await tester.pump();
-    await tester.tap(find.text('New motion').first);
+    await tester.tap(find.text('Create motion').first);
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -65,6 +73,10 @@ void main() {
     expect(find.text('TIMELINE'), findsOneWidget);
     expect(find.text('PHOTOS'), findsOneWidget);
     expect(find.text('Motion'), findsOneWidget);
+    await tester.tap(find.text('Text').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('TYPEFACE'), findsOneWidget);
+    expect(find.text('Import font'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -2,27 +2,27 @@
 
 ## Product
 
-Motion Kit is a local-first video and text-motion editor. The primary home-screen jobs are starting an edit and returning to a saved project. The editor should keep the canvas, timeline, and controls visible and usable on a phone.
+Motion Kit is a local-first text-motion studio. Its core composition is animated typography, shaped image reveals, and a sequence of still photos. It does not edit video or audio clips.
 
 ## Visual identity
 
-- Use the existing ink-and-paper palette for project browsing: warm paper `#F4F3F0`, ink `#171719`, muted text `#85858D`, and hairlines `#E5E4E1`.
-- Use the editor's near-black canvas `#0A0A0C` and restrained lavender `#B5A9FF` only for active editing states.
-- Keep Figtree for the existing wordmark and interface. Use a clear size hierarchy; small uppercase labels are secondary, never the only way to understand a control.
-- Prefer compact, purposeful surfaces with restrained corners. Do not repeat the same rounded-card treatment for every section.
-- Motion should explain state changes and remain short; never delay access to an edit.
+- Follow the supplied references: crisp white surfaces, ink typography, periwinkle `#596CFF`, coral `#FF5286`, and soft lavender `#E8E2FF`. Use accents to distinguish real actions and motion presets, not as decoration.
+- Keep Figtree as the interface default and allow a project to use an imported font for its artwork.
+- Let photography and the live motion preview provide visual richness. Avoid ornamental gradients, fake metrics, and repeated empty cards.
+- Use compact, touch-sized controls with a clear hierarchy. Motion should be brief and communicate state.
 
-## Home screen
+## Home
 
-- Treat Home as a project workspace, not a marketing page.
-- Put the real actions first: create an animated title or start a video edit. Keep import in the header, then show recent projects before secondary template shortcuts.
-- Show real project names, types, dates, and available thumbnails. Empty-state copy must state what is empty and how to proceed.
-- Do not add invented metrics, fake collaboration, AI badges, decorative gradients, or generic promotional claims.
+- Make creating motion and browsing motion templates the primary actions.
+- Show a small row of real animation presets, then actual recent projects with their thumbnails and names.
+- Keep project import available, but remove settings and video-editing navigation.
+- Empty states must say what is empty and how to begin.
 
-## Editor
+## Motion editor
 
-- Keep the preview canvas visually dominant while preserving a visible timeline and reachable editing controls.
-- Use touch-sized actions and responsive layouts that do not depend on unbounded flex constraints.
-- The CapCut reference is for editing-workflow expectations only; do not copy its branding or screen composition.
+- Adapt the supplied editing reference to still-image motion: a large portrait-first preview, compact top actions, a scrub-able text/motion/photo timeline, and a reachable bottom tool rail.
+- Do not add video or audio clip tracks. Keep text, reveal mode, and photo timing understandable and synchronized.
+- Measure and center the complete text composition from actual font metrics; the image reveal must stay inside the intended gap and use the same center and scale.
+- Preserve undo, autosave, project import/export, and touch-sized editing controls.
 
-Dial: ENERGY 2 / RHYTHM 3 / MOTION 1
+Dial: ENERGY 3 / RHYTHM 3 / MOTION 2

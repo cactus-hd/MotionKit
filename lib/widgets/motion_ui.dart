@@ -21,7 +21,7 @@ class BrandLockup extends StatelessWidget {
         height: compact ? 27 : 31,
         decoration: BoxDecoration(color: dark ? const Color(0xFF29292D) : const Color(0xFFE8E7E3), borderRadius: BorderRadius.circular(9)),
         padding: const EdgeInsets.all(5),
-        child: Image.asset('assets/images/logo.png', color: color, fit: BoxFit.contain),
+        child: Icon(Icons.motion_photos_on_rounded, color: color, size: compact ? 17 : 20),
       ),
       const SizedBox(width: 9),
       Text('Motion Kit', style: TextStyle(color: color, fontSize: compact ? 14 : 16, letterSpacing: -.5, fontWeight: FontWeight.w800)),
@@ -71,9 +71,8 @@ class SectionHeading extends StatelessWidget {
 }
 
 class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.onImport, this.onOpenSettings});
+  const PageHeader({super.key, required this.onImport});
   final VoidCallback onImport;
-  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -84,7 +83,6 @@ class PageHeader extends StatelessWidget {
       const BrandLockup(),
       const Spacer(),
       IconButton(tooltip: 'Import project', onPressed: onImport, icon: const Icon(Icons.file_upload_outlined, size: 20)),
-      if (onOpenSettings != null) IconButton(tooltip: 'Settings', onPressed: onOpenSettings, icon: const Icon(Icons.tune_rounded, size: 20)),
     ]),
   );
 }

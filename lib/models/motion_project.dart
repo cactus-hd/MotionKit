@@ -18,6 +18,7 @@ class MotionSettings {
   MotionSettings({
     this.text = 'MOTION', this.splitAt = -1, this.weight = 900,
     this.kashida = 2, this.ratio = '1:1', this.textColor = 'auto',
+    this.fontFamily = 'Figtree', this.fontName = 'Figtree',
     Map<String, String>? wordColors, this.italic = false,
     this.textEffect = 'none', this.textEffectAmount = 4,
     this.alignX = 'center', this.alignY = 'center', this.background = 'grain',
@@ -32,6 +33,8 @@ class MotionSettings {
   int kashida;
   String ratio;
   String textColor;
+  String fontFamily;
+  String fontName;
   Map<String, String> wordColors;
   bool italic;
   String textEffect;
@@ -52,6 +55,7 @@ class MotionSettings {
   Map<String, dynamic> toJson() => {
     'text': text, 'splitAt': splitAt, 'weight': weight, 'kashida': kashida,
     'ratio': ratio, 'textColor': textColor, 'wordColors': wordColors,
+    'fontFamily': fontFamily, 'fontName': fontName,
     'italic': italic, 'textEffect': textEffect, 'textEffectAmount': textEffectAmount,
     'alignX': alignX, 'alignY': alignY, 'background': background,
     'backgroundColor': backgroundColor, 'endHold': endHold,
@@ -66,6 +70,8 @@ class MotionSettings {
     kashida: json['kashida'] as int? ?? 2,
     ratio: json['ratio'] as String? ?? '1:1',
     textColor: json['textColor'] as String? ?? 'auto',
+    fontFamily: json['fontFamily'] as String? ?? 'Figtree',
+    fontName: json['fontName'] as String? ?? 'Figtree',
     wordColors: (json['wordColors'] as Map?)?.map((k, v) => MapEntry('$k', '$v')) ?? {},
     italic: json['italic'] as bool? ?? false,
     textEffect: json['textEffect'] as String? ?? 'none',
@@ -91,7 +97,7 @@ class MotionProject {
   MotionProject({
     required this.id, required this.title, required this.createdAt,
     required this.updatedAt, MotionSettings? settings, List<String>? photos,
-    this.thumbnailPath, this.kind = 'motion', Map<String, dynamic>? extra,
+    this.thumbnailPath, Map<String, dynamic>? extra,
   }) : settings = settings ?? MotionSettings(), photos = photos ?? <String>[], extra = extra ?? <String, dynamic>{};
 
   final String id;
@@ -101,24 +107,24 @@ class MotionProject {
   MotionSettings settings;
   List<String> photos;
   String? thumbnailPath;
-  String kind;
   Map<String, dynamic> extra;
 
   Map<String, dynamic> toJson() => {
     'id': id, 'title': title, 'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(), 'settings': settings.toJson(),
-    'photos': photos, 'thumbnailPath': thumbnailPath, 'kind': kind, 'extra': extra,
+    'photos': photos, 'thumbnailPath': thumbnailPath, 'extra': extra,
   };
 
   factory MotionProject.fromJson(Map<String, dynamic> json) => MotionProject(
     id: json['id'] as String,
-    title: json['title'] as String? ?? 'Untitled',
+    title: json['title'] == 'Untitled Video'
+        ? 'Untitled Motion'
+        : json['title'] as String? ?? 'Untitled',
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
     updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ?? DateTime.now(),
     settings: MotionSettings.fromJson((json['settings'] as Map?)?.cast<String, dynamic>() ?? {}),
     photos: (json['photos'] as List?)?.cast<String>() ?? [],
     thumbnailPath: json['thumbnailPath'] as String?,
-    kind: json['kind'] as String? ?? 'motion',
     extra: (json['extra'] as Map?)?.cast<String, dynamic>() ?? {},
   );
 }

@@ -142,6 +142,71 @@ class _MotionPreviewState extends State<MotionPreview> {
   }
 }
 
+class MotionCompositionLayout {
+  const MotionCompositionLayout({
+    required this.scale,
+    required this.leftOrigin,
+    required this.rightOrigin,
+    required this.designRect,
+    required this.aperture,
+  });
+
+  final double scale;
+  final Offset leftOrigin;
+  final Offset rightOrigin;
+  final Rect designRect;
+  final Rect aperture;
+}
+
+MotionCompositionLayout calculateMotionCompositionLayout({
+  required Size canvasSize,
+  required double fontSize,
+  required double leftWidth,
+  required double rightWidth,
+  required double leftHeight,
+  required double rightHeight,
+  required double progress,
+  required double gapFactor,
+  required double revealHeight,
+  required String alignX,
+  required String alignY,
+}) {
+  final p = progress.clamp(0.0, 1.0).toDouble();
+  final gap = fontSize * (.1 + (gapFactor - .1) * p);
+  final rowWidth = leftWidth + rightWidth + gap;
+  final scale = math.min(1.0, canvasSize.width * .91 / rowWidth);
+  final scaledWidth = rowWidth * scale;
+  final startX = switch (alignX) {
+    'left' => canvasSize.width * .05,
+    'right' => canvasSize.width * .95 - scaledWidth,
+    _ => (canvasSize.width - scaledWidth) / 2,
+  };
+  final centerY = switch (alignY) {
+    'top' => canvasSize.height * .26,
+    'bottom' => canvasSize.height * .72,
+    _ => canvasSize.height * .5,
+  };
+  final gapCenter = startX + (leftWidth + gap / 2) * scale;
+  final designRect = Rect.fromCenter(
+    center: Offset(gapCenter, centerY),
+    width: fontSize * gapFactor * scale,
+    height: fontSize * .9 * scale,
+  );
+  final aperture = Rect.fromCenter(
+    center: designRect.center,
+    width: math.max(1.0, fontSize * (.08 + (gapFactor - .08) * p) * scale).toDouble(),
+    height: fontSize * revealHeight * scale,
+  );
+
+  return MotionCompositionLayout(
+    scale: scale,
+    leftOrigin: Offset(startX, centerY - leftHeight * scale / 2),
+    rightOrigin: Offset(startX + (leftWidth + gap) * scale, centerY - rightHeight * scale / 2),
+    designRect: designRect,
+    aperture: aperture,
+  );
+}
+
 class MotionCanvasPainter extends CustomPainter {
   MotionCanvasPainter({
     required this.settings,
@@ -168,80 +233,71 @@ class MotionCanvasPainter extends CustomPainter {
     _paintBackground(canvas, size, state.photoIndex);
 
     final raw = ((state.width - .1) / 2.3).clamp(0.0, 1.0).toDouble();
-    final p = _curve(raw, settings.animation, settings.curve);
+    final p = _curve(raw, settings.animation, settings.curve).clamp(0.0, 1.0).toDouble();
     final image = photos.isEmpty ? null : photos[state.photoIndex.clamp(0, photos.length - 1).toInt()];
 
     final chars = settings.text.trim().isEmpty ? 'MOTION' : settings.text.trim();
     final runes = chars.runes.toList();
     final rtl = RegExp(r'[\u0590-\u08FF]').hasMatch(chars);
-    final splitAt = settings.splitAt > 0 && settings.splitAt < runes.length
-        ? settings.splitAt
-        : (runes.length / 2).ceil();
-    final first = String.fromCharCodes(runes.take(splitAt));
-    final second = String.fromCharCodes(runes.skip(splitAt));
+    final splitAt = _splitAt(runes, settings.splitAt);
+    final first = String.fromCharCodes(runes.take(splitAt)).trimRight();
+    final second = String.fromCharCodes(runes.skip(splitAt)).trimLeft();
 
     final fs = math.min(w * .15, h * .24).clamp(18.0, 180.0).toDouble();
     final font = TextStyle(
-      fontFamily: 'Figtree', fontSize: fs, fontWeight: settings.weight <= 300 ? FontWeight.w300 : settings.weight <= 400 ? FontWeight.w400 : settings.weight <= 500 ? FontWeight.w500 : settings.weight <= 600 ? FontWeight.w600 : settings.weight <= 700 ? FontWeight.w700 : FontWeight.w900,
+      fontFamily: settings.fontFamily, fontSize: fs, fontWeight: settings.weight <= 300 ? FontWeight.w300 : settings.weight <= 400 ? FontWeight.w400 : settings.weight <= 500 ? FontWeight.w500 : settings.weight <= 600 ? FontWeight.w600 : settings.weight <= 700 ? FontWeight.w700 : FontWeight.w900,
       fontStyle: settings.italic ? FontStyle.italic : FontStyle.normal,
       color: _textColor(), height: 1,
       shadows: settings.textEffect == 'shadow' || settings.textEffect == 'glow'
           ? [Shadow(color: settings.textEffect == 'glow' ? _textColor().withValues(alpha: .6) : Colors.black.withValues(alpha: .6), blurRadius: fs * settings.textEffectAmount / 12, offset: const Offset(0, 2))]
           : const [],
     );
-    final leftPainter = TextPainter(text: TextSpan(text: rtl ? second : first, style: font), textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, maxLines: 1)..layout(maxWidth: w * .9);
-    final rightPainter = TextPainter(text: TextSpan(text: rtl ? first : second, style: font), textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, maxLines: 1)..layout(maxWidth: w * .9);
+    final leftPainter = TextPainter(text: TextSpan(text: rtl ? second : first, style: font), textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, maxLines: 1)..layout();
+    final rightPainter = TextPainter(text: TextSpan(text: rtl ? first : second, style: font), textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, maxLines: 1)..layout();
     final modeGap = settings.animation == 'portal' ? 1.08 : 2.4;
-    final gap = fs * (.1 + (modeGap - .1) * p);
-    final whole = leftPainter.width + rightPainter.width + gap;
-    final scale = whole > w * .91 ? (w * .91 / whole) : 1.0;
-    final y = switch (settings.alignY) {
-      'top' => h * .26,
-      'bottom' => h * .72,
-      _ => h * .5,
-    };
-    final baseY = y - fs * .51 * scale;
-    final rowWidth = (leftPainter.width + rightPainter.width) * scale + gap * scale;
-    final startX = settings.alignX == 'left' ? w * .05 : settings.alignX == 'right' ? w * .95 - rowWidth : (w - rowWidth) / 2;
-    final gapPx = gap * scale;
-    if (rtl) {
-      canvas.save();
-      canvas.translate(startX, baseY);
-      canvas.scale(scale);
-      leftPainter.paint(canvas, Offset.zero);
-      canvas.restore();
-      canvas.save();
-      canvas.translate(startX + leftPainter.width * scale + gapPx, baseY);
-      canvas.scale(scale);
-      rightPainter.paint(canvas, Offset.zero);
-      canvas.restore();
-    } else {
-      canvas.save();
-      canvas.translate(startX, baseY);
-      canvas.scale(scale);
-      leftPainter.paint(canvas, Offset.zero);
-      canvas.restore();
-      canvas.save();
-      canvas.translate(startX + leftPainter.width * scale + gapPx, baseY);
-      canvas.scale(scale);
-      rightPainter.paint(canvas, Offset.zero);
-      canvas.restore();
-    }
-
-    final revealCenter = Offset(w / 2, y + fs * .02);
-    final designRect = Rect.fromCenter(
-      center: revealCenter,
-      width: fs * modeGap,
-      height: fs * .9,
+    final layout = calculateMotionCompositionLayout(
+      canvasSize: size,
+      fontSize: fs,
+      leftWidth: leftPainter.width,
+      rightWidth: rightPainter.width,
+      leftHeight: leftPainter.height,
+      rightHeight: rightPainter.height,
+      progress: p,
+      gapFactor: modeGap,
+      revealHeight: state.height,
+      alignX: settings.alignX,
+      alignY: settings.alignY,
     );
-    final aperture = Rect.fromCenter(
-      center: revealCenter,
-      width: math.max(1.0, fs * (.08 + (modeGap - .08) * p)).toDouble(),
-      height: fs * state.height,
-    );
+    final leftOrigin = layout.leftOrigin;
+    final rightOrigin = layout.rightOrigin;
+    final designRect = layout.designRect;
+    final aperture = layout.aperture;
     _paintReveal(canvas, size, aperture, designRect, image, p, state.phase, fs, settings);
 
+    canvas.save();
+    canvas.translate(leftOrigin.dx, leftOrigin.dy);
+    canvas.scale(layout.scale);
+    leftPainter.paint(canvas, Offset.zero);
+    canvas.restore();
+    canvas.save();
+    canvas.translate(rightOrigin.dx, rightOrigin.dy);
+    canvas.scale(layout.scale);
+    rightPainter.paint(canvas, Offset.zero);
+    canvas.restore();
+
     if (showGuides) _paintGuides(canvas, size);
+  }
+
+  int _splitAt(List<int> runes, int requested) {
+    if (requested > 0 && requested < runes.length) return requested;
+    final midpoint = runes.length / 2;
+    final separators = [
+      for (var i = 1; i < runes.length - 1; i++)
+        if (String.fromCharCode(runes[i]).trim().isEmpty) i,
+    ];
+    if (separators.isEmpty) return (runes.length / 2).ceil();
+    separators.sort((a, b) => (a - midpoint).abs().compareTo((b - midpoint).abs()));
+    return separators.first;
   }
 
   void _paintBackground(Canvas canvas, Size size, int photoIndex) {
@@ -296,7 +352,7 @@ class MotionCanvasPainter extends CustomPainter {
           final diameter = w * (.05 + .95 * p);
           return Path()..addOval(Rect.fromCircle(center: center, radius: math.max(.5, diameter / 2).toDouble()));
         case 'ripple':
-          final radius = math.sqrt(w * w + h * h) * .54 * p;
+          final radius = math.min(w * .5, math.sqrt(w * w + h * h) * .54 * p);
           return Path()..addOval(Rect.fromCircle(center: center, radius: math.max(.5, radius).toDouble()));
         case 'wave':
           final waveHeight = fs * (.045 + .83 * p);
@@ -347,13 +403,15 @@ class MotionCanvasPainter extends CustomPainter {
             height: math.max(1.0, h * (.02 + .98 * p)).toDouble(),
           ));
         case 'diagonal':
-          final slant = math.tan(s.angle * math.pi / 180) * h;
-          final front = x - slant + (w + 2 * slant) * p;
+          final safeAngle = s.angle.clamp(-60.0, 60.0).toDouble();
+          final maxSlant = w * math.min(p, 1 - p);
+          final slant = (math.tan(safeAngle * math.pi / 180) * h).clamp(-maxSlant, maxSlant).toDouble();
+          final front = x + w * p;
           return Path()
-            ..moveTo(x - h, y)
-            ..lineTo(front, y)
+            ..moveTo(x, y)
+            ..lineTo(front + slant, y)
             ..lineTo(front - slant, y + h)
-            ..lineTo(x - h, y + h)
+            ..lineTo(x, y + h)
             ..close();
         case 'scan':
           return Path()..addRect(Rect.fromLTWH(x, y, w * p, h));

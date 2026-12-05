@@ -1,13 +1,13 @@
-# Motion Kit — Flutter edition
+# Motion Kit — Mobile
 
-Native Flutter foundation for the Motion Kit 4.5.0 web project. This edition is local-first and does not use a WebView.
+A native, local-first Flutter studio for animated typography and photo reveals. Motion Kit creates motion compositions; it is not a video or audio clip editor.
 
 ## What is included
 
-- Home, Templates, Projects and Settings sections.
-- Motion Editor with all 12 named reveal modes, a shared `CustomPainter` preview/render path, timeline seeking, image ordering, text/canvas/timing controls, four-way compare, undo/redo and local autosave.
+- Home, Templates and Projects sections.
+- Motion Editor with 12 reveal modes, a shared `CustomPainter` preview/render path, timeline seeking, image ordering, text/canvas/timing controls, four-way compare, undo/redo and local autosave.
+- Per-project custom TrueType (`.ttf`) and OpenType (`.otf`) font import.
 - Still-image, GIF and MP4 export for motion compositions.
-- Video Studio foundation with media import, clip ordering, trim in/out, midpoint split, speed, soundtrack, volume, text overlay, filter presets, aspect ratios and local MP4 render/concatenation.
 - Local project/media storage and portable `.motionkit` ZIP backups that include referenced media.
 - Import compatibility for the browser app's version-1 `.wcap` JSON backup envelope, including embedded photo and background data URLs.
 
@@ -45,8 +45,8 @@ lib/
   screens/
     home_shell.dart
     motion_editor_screen.dart
-    video_studio_screen.dart
   services/project_store.dart
+  services/motion_font_service.dart
   widgets/
     motion_preview.dart
     motion_ui.dart
@@ -59,14 +59,12 @@ assets/images/
 - `.wcap`: browser backup format (`word-capsule-project`, version 1). Image and background data URLs are imported into the app's private media folder.
 - `.json`: this Flutter edition's JSON project representation. Older JSON files that only contain paths can only restore media that is still reachable at those paths.
 
-The importer currently caps a selected backup at 140 MB. ZIP backup creation/restoration reads file content into memory, so very large video projects may need a streaming archive implementation before production use.
+The importer currently caps a selected backup at 140 MB. ZIP backup creation/restoration reads file content into memory, so very large photo projects may need a streaming archive implementation before production use.
 
 ## Important implementation notes
 
-This is a native migration foundation, not a claim of pixel-perfect parity with the browser renderer. Layouts and interaction flows have been recreated for phone-sized screens, and the 12 reveal modes share one Flutter painter for preview and frame capture. The painter is an approximation of the web Canvas renderer; individual masks, Arabic typography, per-word color, per-photo framing, and fine timing/easing details still need visual comparison against reference frames.
+The 12 reveal modes share one Flutter painter for preview and frame capture. The painter is an approximation of the web Canvas renderer; Arabic typography, per-word color, per-photo framing, and fine timing/easing details still need visual comparison against reference frames.
 
-The original Ravi font files are not included in the supplied web ZIP. The app currently uses Figtree through `google_fonts` plus the device's fallback fonts for Arabic-script text. Bundle licensed font files locally before a deterministic offline/store release. The original project can also contain a custom font; its binary is retained in imported project metadata, but custom-font application is not wired into the Flutter painter yet.
-
-The video editor is an initial mobile implementation. It does not yet reproduce the browser editor's full transition, waveform, multi-layer/keyframe and per-clip effect system. The preview filter treatment is simplified compared with final FFmpeg processing. Motion MP4 output currently uses the MPEG-4 Part 2 encoder rather than H.264. The selected `ffmpeg_kit_flutter_new_full` package is the Full (non-GPL-codec) variant; verify the exact codec set, package license obligations and distribution terms for every target before release.
+The interface theme and new motion projects use Figtree by default; project-specific TTF/OTF fonts can be imported and are stored with their project. The selected `ffmpeg_kit_flutter_new_full` package is the Full (non-GPL-codec) variant; verify the exact codec set, package license obligations and distribution terms for every target before release.
 
 Check the Android runner and plugin setup with `flutter analyze`, `flutter test` and a debug build before distributing the app. A successful debug run does not replace release signing, codec/license checks, or iOS-specific validation.

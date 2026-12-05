@@ -5,11 +5,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_full/return_code.dart';
 import '../models/motion_project.dart';
+import '../services/motion_font_service.dart';
 import '../services/project_store.dart';
 import '../widgets/motion_preview.dart';
 
@@ -73,6 +75,7 @@ class _MotionEditorScreenState extends State<MotionEditorScreen> {
     _textController.text = _settings.text;
     _hexController.text = _settings.backgroundColor;
     _pushHistory();
+    _restoreFont();
     _startPlayback();
   }
 
@@ -147,6 +150,87 @@ class _MotionEditorScreenState extends State<MotionEditorScreen> {
           }
         }
       });
+    });
+  }
+
+  Future<void> _restoreFont() async {
+    final storedPath = widget.project.extra['fontPath'];
+    if (_settings.fontFamily == 'Figtree' && storedPath == null) return;
+
+    try {
+      if (storedPath is! String || storedPath.isEmpty) {
+        throw const FormatException('The saved font file is missing.');
+      }
+      final file = File(storedPath);
+      if (!await file.exists()) throw const FormatException('The saved font file is missing.');
+      if (await file.length() > MotionFontService.maxFontBytes) {
+        throw const FormatException('Font files must be 20 MB or smaller.');
+      }
+      final bytes = await file.readAsBytes();
+      MotionFontService.validate(file.path, bytes);
+
+      final family = _settings.fontFamily == 'Figtree'
+          ? 'MotionKitFont${DateTime.now().microsecondsSinceEpoch}'
+          : _settings.fontFamily;
+      await MotionFontService().load(family, bytes);
+      if (!mounted) return;
+      setState(() {
+        _settings
+          ..fontFamily = family
+          ..fontName = file.uri.pathSegments.last;
+      });
+      _queueSave();
+    } catch (error) {
+      widget.project.extra.remove('fontPath');
+      if (!mounted) return;
+      setState(() {
+        _settings
+          ..fontFamily = 'Figtree'
+          ..fontName = 'Figtree';
+      });
+      _queueSave();
+      _message('Saved font is unavailable; using Figtree. $error');
+    }
+  }
+
+  Future<void> _uploadFont() async {
+    try {
+      final selected = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['ttf', 'otf'],
+      );
+      if (selected == null) return;
+      final size = await selected.length();
+      if (size != null && size > MotionFontService.maxFontBytes) {
+        throw const FormatException('Font files must be 20 MB or smaller.');
+      }
+      final bytes = await selected.readAsBytes();
+      if (bytes.isEmpty) {
+        throw const FormatException('The selected font file is empty or unavailable.');
+      }
+      MotionFontService.validate(selected.name, bytes);
+      final family = 'MotionKitFont${DateTime.now().microsecondsSinceEpoch}';
+      await MotionFontService().load(family, bytes);
+      final path = await widget.store.keepBytes(bytes, fileName: selected.name);
+      if (!mounted) return;
+      widget.project.extra['fontPath'] = path;
+      _updateSettings((settings) {
+        settings
+          ..fontFamily = family
+          ..fontName = selected.name;
+      });
+      _message('Font added: ${selected.name}');
+    } catch (error) {
+      if (mounted) _message('Could not add font: $error');
+    }
+  }
+
+  void _useDefaultFont() {
+    widget.project.extra.remove('fontPath');
+    _updateSettings((settings) {
+      settings
+        ..fontFamily = 'Figtree'
+        ..fontName = 'Figtree';
     });
   }
 
@@ -237,6 +321,9 @@ class _MotionEditorScreenState extends State<MotionEditorScreen> {
         exportFps: _exportFps,
         onSelectTool: (tool) { setState(() => _activeTool = tool); panelSetState(() {}); },
         onSettings: (update) { _updateSettings(update); panelSetState(() {}); },
+        onFont: () async { await _uploadFont(); if (mounted) panelSetState(() {}); },
+        onDefaultFont: () { _useDefaultFont(); panelSetState(() {}); },
+        onResetFont: () => widget.project.extra.remove('fontPath'),
         onAddPhotos: () async { await _uploadPhotos(); panelSetState(() {}); },
         onRemovePhoto: (index) { _removePhoto(index); panelSetState(() {}); },
         onReorderPhotos: (oldIndex, newIndex) { _reorderPhotos(oldIndex, newIndex); panelSetState(() {}); },
@@ -444,10 +531,10 @@ class _EditorTopBar extends StatelessWidget {
       Text(name.isEmpty ? 'Untitled' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFF5F4F1), fontSize: 12, fontWeight: FontWeight.w700)),
       const SizedBox(height: 2), Text(saveLabel, style: const TextStyle(color: Color(0xFF777780), fontSize: 8)),
     ]))),
-    IconButton(onPressed: canUndo ? onUndo : null, visualDensity: VisualDensity.compact, icon: const Icon(Icons.undo_rounded, size: 18)),
-    IconButton(onPressed: canRedo ? onRedo : null, visualDensity: VisualDensity.compact, icon: const Icon(Icons.redo_rounded, size: 18)),
-    IconButton(onPressed: onSave, visualDensity: VisualDensity.compact, icon: const Icon(Icons.save_outlined, size: 17)),
-    IconButton(onPressed: onExport, visualDensity: VisualDensity.compact, icon: const Icon(Icons.file_download_outlined, size: 18)),
+    IconButton(onPressed: canUndo ? onUndo : null, visualDensity: VisualDensity.compact, icon: Icon(Icons.undo_rounded, size: 18, color: canUndo ? const Color(0xFFCAC9D0) : const Color(0xFF55545D))),
+    IconButton(onPressed: canRedo ? onRedo : null, visualDensity: VisualDensity.compact, icon: Icon(Icons.redo_rounded, size: 18, color: canRedo ? const Color(0xFFCAC9D0) : const Color(0xFF55545D))),
+    IconButton(onPressed: onSave, visualDensity: VisualDensity.compact, icon: const Icon(Icons.save_outlined, size: 17, color: Color(0xFFCAC9D0))),
+    IconButton(onPressed: onExport, visualDensity: VisualDensity.compact, icon: const Icon(Icons.file_download_outlined, size: 18, color: Color(0xFFCAC9D0))),
   ]));
 }
 
@@ -474,7 +561,7 @@ class _PreviewPanel extends StatelessWidget {
         Text('${_clock(time)} / ${_clock(duration)}', style: const TextStyle(color: Color(0xFFCAC9D0), fontSize: 9, fontFeatures: [ui.FontFeature.tabularFigures()])),
         const SizedBox(width: 6),
         IconButton(onPressed: onPlay, visualDensity: VisualDensity.compact, icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 23)),
-        IconButton(onPressed: () => onSeek(0), visualDensity: VisualDensity.compact, icon: const Icon(Icons.restart_alt_rounded, size: 18)),
+        IconButton(onPressed: () => onSeek(0), visualDensity: VisualDensity.compact, icon: const Icon(Icons.restart_alt_rounded, size: 18, color: Color(0xFFA5A4AB))),
       ])),
     ]),
   );
@@ -502,24 +589,38 @@ class _TimelinePanel extends StatelessWidget {
           SizedBox(height: 5), SizedBox(height: 30, child: Align(alignment: Alignment.centerLeft, child: Text('MOTION', style: TextStyle(color: Color(0xFF87868F), fontSize: 7, letterSpacing: .6)))),
           SizedBox(height: 4), SizedBox(height: 38, child: Align(alignment: Alignment.centerLeft, child: Text('PHOTOS', style: TextStyle(color: Color(0xFF87868F), fontSize: 7, letterSpacing: .6)))),
         ])),
-        Expanded(child: Column(children: [
-          Container(height: 13, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFF34333A)))), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [0, 1, 2, 3, 4].map((n) => Text('${n * (duration / 4).round()}s', style: const TextStyle(color: Color(0xFF777680), fontSize: 7))).toList())),
-          const SizedBox(height: 4),
-          Container(height: 26, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 8), decoration: BoxDecoration(color: const Color(0xFF26262C), border: Border.all(color: const Color(0xFF38373F)), borderRadius: BorderRadius.circular(5)), child: Text(text.isEmpty ? 'Untitled text' : text.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE8E7E9), fontSize: 9, fontWeight: FontWeight.w700))),
-          const SizedBox(height: 4),
-          Container(height: 26, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 8), decoration: BoxDecoration(color: const Color(0xFF26262C), border: Border.all(color: const Color(0xFF38373F)), borderRadius: BorderRadius.circular(5)), child: Row(children: [const Icon(Icons.auto_awesome, size: 11, color: Color(0xFFCBC6E7)), const SizedBox(width: 6), Text(animation.toUpperCase(), style: const TextStyle(color: Color(0xFFE8E7E9), fontSize: 8, letterSpacing: .5))])),
-          const SizedBox(height: 4),
-          Expanded(child: ReorderableListView.builder(
-            scrollDirection: Axis.horizontal,
-            buildDefaultDragHandles: false,
-            itemCount: photos.isEmpty ? 4 : photos.length,
-            onReorderItem: onReorder,
-            itemBuilder: (context, index) => ReorderableDragStartListener(key: ValueKey('${photos.isEmpty ? 'sample' : photos[index]}-$index'), index: index, child: Container(
-              width: 47, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: const Color(0xFF33323A), border: Border.all(color: index == 0 ? const Color(0xFFB7A9FF) : const Color(0xFF4B4A53), width: index == 0 ? 1.5 : 1), borderRadius: BorderRadius.circular(5)),
-              child: Center(child: Text('${index + 1}', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700))),
-            )),
-          )),
-        ])),
+        Expanded(child: LayoutBuilder(builder: (context, constraints) {
+          final playhead = (time.clamp(0, duration).toDouble() / duration * constraints.maxWidth)
+              .clamp(0, math.max(0, constraints.maxWidth - 1.5))
+              .toDouble();
+          return Stack(fit: StackFit.expand, children: [
+            Column(children: [
+              Container(height: 13, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFF34333A)))), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [0, 1, 2, 3, 4].map((n) => Text('${n * (duration / 4).round()}s', style: const TextStyle(color: Color(0xFF777680), fontSize: 7))).toList())),
+              const SizedBox(height: 4),
+              Container(height: 26, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 8), decoration: BoxDecoration(color: const Color(0xFF282C3A), border: Border.all(color: const Color(0xFF41475B)), borderRadius: BorderRadius.circular(5)), child: Text(text.isEmpty ? 'Untitled text' : text.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE8E7E9), fontSize: 9, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 4),
+              Container(height: 26, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 8), decoration: BoxDecoration(color: const Color(0xFF352A33), border: Border.all(color: const Color(0xFF59434F)), borderRadius: BorderRadius.circular(5)), child: Row(children: [const Icon(Icons.auto_awesome, size: 11, color: Color(0xFFFFA3AE)), const SizedBox(width: 6), Text(animation.toUpperCase(), style: const TextStyle(color: Color(0xFFE8E7E9), fontSize: 8, letterSpacing: .5))])),
+              const SizedBox(height: 4),
+              Expanded(child: ReorderableListView.builder(
+                scrollDirection: Axis.horizontal,
+                buildDefaultDragHandles: false,
+                itemCount: photos.isEmpty ? 4 : photos.length,
+                onReorderItem: onReorder,
+                itemBuilder: (context, index) {
+                  final path = photos.isEmpty ? 'assets/images/samples/${index % 4 + 1}.jpg' : photos[index];
+                  final image = photos.isEmpty || path.startsWith('assets/')
+                      ? Image.asset(path, fit: BoxFit.cover)
+                      : Image.file(File(path), fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 15));
+                  return ReorderableDragStartListener(key: ValueKey('${photos.isEmpty ? 'sample' : path}-$index'), index: index, child: Container(
+                    width: 47, margin: const EdgeInsets.only(right: 4), clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: const Color(0xFF33323A), border: Border.all(color: index == 0 ? const Color(0xFFB7A9FF) : const Color(0xFF4B4A53), width: index == 0 ? 1.5 : 1), borderRadius: BorderRadius.circular(5)),
+                    child: image,
+                  ));
+                },
+              )),
+            ]),
+            Positioned(left: playhead, top: 0, bottom: 0, child: IgnorePointer(child: Container(width: 1.5, color: const Color(0xFFFF6D82)))),
+          ]);
+        })),
         const SizedBox(width: 5),
         SizedBox(width: 32, height: 30, child: OutlinedButton(onPressed: onAdd, style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: const Color(0xFFB5B2C2), side: const BorderSide(color: Color(0xFF54535D)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))), child: const Icon(Icons.add_rounded, size: 16))),
       ])),
@@ -546,6 +647,7 @@ class _ToolSheet extends StatefulWidget {
     required this.exporting, required this.exportProgress, required this.exportFormat,
     required this.exportSize, required this.exportFps, required this.onSelectTool,
     required this.onSettings, required this.onAddPhotos, required this.onRemovePhoto,
+    required this.onFont, required this.onDefaultFont, required this.onResetFont,
     required this.onReorderPhotos, required this.onGuides, required this.showGuides,
     required this.onExportOptions, required this.onExport, required this.onCompare,
   });
@@ -560,6 +662,9 @@ class _ToolSheet extends StatefulWidget {
   final int exportSize, exportFps;
   final ValueChanged<String> onSelectTool;
   final void Function(void Function(MotionSettings)) onSettings;
+  final VoidCallback onFont;
+  final VoidCallback onDefaultFont;
+  final VoidCallback onResetFont;
   final VoidCallback onAddPhotos;
   final ValueChanged<int> onRemovePhoto;
   final void Function(int, int) onReorderPhotos;
@@ -627,7 +732,9 @@ class _ToolSheetState extends State<_ToolSheet> {
               s.alignY = fresh.alignY; s.background = fresh.background; s.backgroundColor = fresh.backgroundColor;
               s.endHold = fresh.endHold; s.animation = fresh.animation; s.curve = fresh.curve;
               s.energy = fresh.energy; s.detail = fresh.detail; s.angle = fresh.angle; s.speed = fresh.speed; s.loop = fresh.loop;
+              s.fontFamily = fresh.fontFamily; s.fontName = fresh.fontName;
             });
+            widget.onResetFont();
             _textController.text = 'MOTION'; _hexController.text = '#252b35';
             setState(() { _customTextColor = false; });
           }, icon: const Icon(Icons.restart_alt_rounded, size: 15), label: const Text('Reset', style: TextStyle(fontSize: 11)), style: TextButton.styleFrom(foregroundColor: const Color(0xFFB6B5BC))),
@@ -654,6 +761,30 @@ class _ToolSheetState extends State<_ToolSheet> {
       cursorColor: Colors.white, decoration: _inputDecoration('Type a word or phrase'),
       onChanged: (value) => widget.onSettings((s) { s.text = value; s.splitAt = -1; }),
     )),
+    _DarkField(label: 'TYPEFACE', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.settings.fontName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 3),
+          Text(widget.settings.fontFamily == 'Figtree' ? 'Built in' : 'Saved with this project', style: const TextStyle(color: Color(0xFF898891), fontSize: 9)),
+        ])),
+        OutlinedButton.icon(
+          onPressed: widget.onFont,
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0xFF45444D)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+          icon: const Icon(Icons.upload_file_rounded, size: 14),
+          label: Text(widget.settings.fontFamily == 'Figtree' ? 'Import font' : 'Replace', style: const TextStyle(fontSize: 9)),
+        ),
+      ]),
+      if (widget.settings.fontFamily != 'Figtree')
+        TextButton.icon(
+          onPressed: widget.onDefaultFont,
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFFBDBCC4), visualDensity: VisualDensity.compact),
+          icon: const Icon(Icons.restart_alt_rounded, size: 14),
+          label: const Text('Use built-in Figtree', style: TextStyle(fontSize: 9)),
+        ),
+      const SizedBox(height: 2),
+      const _DarkInfo(text: 'Import a .ttf or .otf file (up to 20 MB). The font is stored with this project and included in its backup.'),
+    ])),
     _DarkField(label: 'FONT WEIGHT', child: Row(children: [Expanded(child: Slider(value: widget.settings.weight.toDouble(), min: 300, max: 900, divisions: 6, onChanged: (v) => widget.onSettings((s) => s.weight = (v / 100).round() * 100))), Text('${widget.settings.weight}', style: const TextStyle(color: Colors.white, fontSize: 10, fontFeatures: [ui.FontFeature.tabularFigures()]))])),
     _DarkField(label: 'TEXT STYLE', child: Row(children: [Expanded(child: _DarkSwitch(label: 'Italic', value: widget.settings.italic, onChanged: (v) => widget.onSettings((s) => s.italic = v))), Expanded(child: _DarkSwitch(label: 'Auto contrast', value: !_customTextColor, onChanged: (v) { setState(() => _customTextColor = !v); widget.onSettings((s) => s.textColor = v ? 'auto' : '#f4f4f4'); }))])),
     if (_customTextColor) _DarkField(label: 'TEXT COLOR', child: Wrap(spacing: 9, runSpacing: 9, children: _swatches.map((color) => _ColorDot(color: color, selected: _hex(widget.settings.textColor) == _colorHex(color), onTap: () => widget.onSettings((s) => s.textColor = _colorHex(color))).build(context)).toList())),
